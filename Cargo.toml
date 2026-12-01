@@ -75,7 +75,7 @@ crossbeam-channel = "0.5.15"
 # Default features off: Varda uses neither libavdevice nor libavfilter, and they
 # pull in dozens of host libraries (SDL2, JACK, OpenAL, Flite). `format` is needed
 # for every stream protocol.
-ffmpeg-next = { version = "9.0.0", default-features = false, features = [
+ffmpeg-next = { version = "9.1.0", default-features = false, features = [
     "codec",
     "format",
     "software-resampling",
