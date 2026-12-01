@@ -5,7 +5,7 @@
 
 use super::{DomeAction, UIActions};
 use crate::camera::CameraId;
-use crate::engine::value::editor::EditorPrefs;
+use crate::engine::value::editor::{EditorPrefs, LibrarySort};
 use crate::surface::detect::{DetectedContour, DetectionParams};
 
 /// Zoom bounds for the arrangement timeline, in pixels per second.
@@ -92,6 +92,8 @@ pub struct UILayoutState {
     pub dome_preview_open: bool,
     /// Whether the stage editor is in 3D Dome mode (vs 2D Polygon mode).
     pub dome_mode_active: bool,
+    /// How the library panel orders shaders.
+    pub library_sort: LibrarySort,
     /// Camera detection mode state.
     pub camera_detect_mode: CameraDetectMode,
 }
@@ -121,6 +123,7 @@ impl Default for UILayoutState {
             right_panel_open: true,
             dome_preview_open: false,
             dome_mode_active: false,
+            library_sort: LibrarySort::Groups,
             camera_detect_mode: CameraDetectMode::Off,
         }
     }
@@ -243,6 +246,9 @@ impl UILayoutState {
         if session.toggle_library_panel {
             self.library_panel_open = !self.library_panel_open;
         }
+        if session.toggle_library_sort {
+            self.library_sort = self.library_sort.toggled();
+        }
         if session.toggle_right_panel {
             self.right_panel_open = !self.right_panel_open;
         }
@@ -277,6 +283,7 @@ impl UILayoutState {
             stage_editor_open: self.stage_editor_open,
             dome_preview_open: self.dome_preview_open,
             dome_mode_active: self.dome_mode_active,
+            library_sort: self.library_sort,
         }
     }
 
@@ -289,6 +296,7 @@ impl UILayoutState {
         self.stage_editor_open = prefs.stage_editor_open;
         self.dome_preview_open = prefs.dome_preview_open;
         self.dome_mode_active = prefs.dome_mode_active;
+        self.library_sort = prefs.library_sort;
     }
 
     /// Channels to force-render for preview, from the current selection.

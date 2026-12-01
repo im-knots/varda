@@ -2,7 +2,7 @@
     "DESCRIPTION": "Starfield - classic parallax star tunnel",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator"],
+    "CATEGORIES": ["Generator", "Space"],
     "INPUTS": [
         {"NAME": "star_speed", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 5.0, "LABEL": "Speed"},
         {"NAME": "star_density", "TYPE": "float", "DEFAULT": 0.5, "MIN": 0.1, "MAX": 1.0, "LABEL": "Density"},

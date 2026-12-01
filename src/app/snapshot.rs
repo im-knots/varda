@@ -356,24 +356,9 @@ fn build_sequence_snapshots(mixer: &crate::mixer::Mixer) -> Vec<SequenceSnapshot
 
 /// Build a `RegistrySnapshot` from the current `VardaApp` state.
 pub(crate) fn build_registry_snapshot(app: &VardaApp) -> RegistrySnapshot {
-    let mut generators: Vec<(String, usize)> = app
-        .sources
-        .registry
-        .generators()
-        .iter()
-        .enumerate()
-        .map(|(i, s)| (s.name(), i))
-        .collect();
-    generators.sort_by_key(|a| a.0.to_lowercase());
-    let mut filters: Vec<(String, usize)> = app
-        .sources
-        .registry
-        .filters()
-        .iter()
-        .enumerate()
-        .map(|(i, s)| (s.name(), i))
-        .collect();
-    filters.sort_by_key(|a| a.0.to_lowercase());
+    let registry = &app.sources.registry;
+    let generators = registry.listing(crate::isf::ShaderKind::Generator);
+    let filters = registry.listing(crate::isf::ShaderKind::Effect);
     RegistrySnapshot {
         generators,
         filters,
@@ -1103,22 +1088,27 @@ mod tests {
             return;
         };
         let snap = build_registry_snapshot(&app);
-        // Sorted case-insensitively.
-        for pair in snap.generators.windows(2) {
-            assert!(
-                pair[0].0.to_lowercase() <= pair[1].0.to_lowercase(),
-                "generators not sorted: {} > {}",
-                pair[0].0,
-                pair[1].0,
-            );
-        }
-        for pair in snap.filters.windows(2) {
-            assert!(
-                pair[0].0.to_lowercase() <= pair[1].0.to_lowercase(),
-                "filters not sorted: {} > {}",
-                pair[0].0,
-                pair[1].0,
-            );
+        // Grouped in library order, then case-insensitively by name.
+        for (kind, list) in [
+            (crate::isf::ShaderKind::Generator, &snap.generators),
+            (crate::isf::ShaderKind::Effect, &snap.filters),
+        ] {
+            let rank = |l: &crate::engine::types::ShaderListing| {
+                kind.groups()
+                    .iter()
+                    .position(|g| g.name == l.info.group)
+                    .unwrap_or(usize::MAX)
+            };
+            for pair in list.windows(2) {
+                let a = (rank(&pair[0]), pair[0].name.to_lowercase());
+                let b = (rank(&pair[1]), pair[1].name.to_lowercase());
+                assert!(
+                    a <= b,
+                    "not in library order: {} > {}",
+                    pair[0].name,
+                    pair[1].name
+                );
+            }
         }
     }
 

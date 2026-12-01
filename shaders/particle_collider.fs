@@ -2,7 +2,7 @@
     "DESCRIPTION": "Particle Collider - ATLAS/CERN-style collision with cascading fission tracks",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative", "3D"],
+    "CATEGORIES": ["Generator", "Space", "3D"],
     "INPUTS": [
         {"NAME": "zoom", "TYPE": "float", "GROUP": "Camera", "DEFAULT": 2.5, "MIN": 0.3, "MAX": 5.0, "LABEL": "Zoom"},
         {"NAME": "collision_rate", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.1, "MAX": 3.0, "LABEL": "Collision Rate"},

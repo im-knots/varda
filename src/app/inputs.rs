@@ -246,12 +246,6 @@ impl VardaApp {
         // LTC (audio). MTC is handled in the MIDI drain below.
         self.tick_ltc(now);
 
-        // From the primary source.
-        self.audio.textures.update(
-            &self.render.context.queue,
-            self.audio.manager.get_primary_data(),
-        );
-
         // Drained first, since dispatch needs `&mut self`.
         let osc_inputs: Vec<crate::osc::OscInput> = self
             .input

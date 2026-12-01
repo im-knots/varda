@@ -2,7 +2,7 @@
     "DESCRIPTION": "Warped City - a raymarched cyberpunk skyline on a pinwheel-skewed grid, twisting through itself along a tunnelling path. Towers are built by setback massing with rooftop spires and district height clustering; facades carry lit windows that bloom through the fog",
     "CREDIT": "Varda VJ (grid and tunnel ported from Shane's 'Warped Extruded Skewed Grid', https://www.shadertoy.com/view/WlsfWM; setback massing and facade articulation after the standard procedural-cityscape approach)",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative"],
+    "CATEGORIES": ["Generator", "3D Worlds"],
     "INPUTS": [
         {"NAME": "speed", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 3.0, "LABEL": "Speed"},
         {"NAME": "skew_amount", "TYPE": "float", "GROUP": "Form", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 1.0, "LABEL": "Skew Amount"},

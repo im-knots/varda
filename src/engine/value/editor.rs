@@ -18,6 +18,41 @@ pub struct EditorPrefs {
     pub dome_preview_open: bool,
     /// Whether the stage editor shows its 3D dome view.
     pub dome_mode_active: bool,
+    /// How the library panel orders shaders.
+    #[serde(default)]
+    pub library_sort: LibrarySort,
+}
+
+/// How the library panel orders shaders.
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    Default,
+    PartialEq,
+    Eq,
+    serde::Serialize,
+    serde::Deserialize,
+    utoipa::ToSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum LibrarySort {
+    /// Under group headings, in group order.
+    #[default]
+    Groups,
+    /// By name, without headings.
+    Alphabetical,
+}
+
+impl LibrarySort {
+    /// The other order.
+    #[must_use]
+    pub fn toggled(self) -> Self {
+        match self {
+            Self::Groups => Self::Alphabetical,
+            Self::Alphabetical => Self::Groups,
+        }
+    }
 }
 
 impl Default for EditorPrefs {
@@ -30,6 +65,7 @@ impl Default for EditorPrefs {
             stage_editor_open: false,
             dome_preview_open: false,
             dome_mode_active: false,
+            library_sort: LibrarySort::Groups,
         }
     }
 }

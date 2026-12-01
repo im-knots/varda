@@ -1,7 +1,7 @@
 /*{
     "DESCRIPTION": "Melting/dripping distortion effect - makes the image look like it's melting and dripping down",
     "CREDIT": "Varda VJ",
-    "CATEGORIES": ["Filter", "Distortion"],
+    "CATEGORIES": ["Filter", "Distort"],
     "INPUTS": [
         {
             "NAME": "inputImage",

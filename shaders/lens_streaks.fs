@@ -2,7 +2,7 @@
     "DESCRIPTION": "Lens Streaks - anamorphic streaks and ghost reflections from bright areas",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Filter", "Stylize"],
+    "CATEGORIES": ["Filter", "Light"],
     "INPUTS": [
         {"NAME": "inputImage", "TYPE": "image"},
         {"NAME": "threshold", "LABEL": "Threshold", "TYPE": "float", "DEFAULT": 0.8, "MIN": 0.0, "MAX": 4.0},

@@ -2,7 +2,7 @@
     "DESCRIPTION": "Radar sweep generator",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator"],
+    "CATEGORIES": ["Generator", "Basic"],
     "INPUTS": [
         {"NAME": "sweep_speed", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 5.0, "LABEL": "Sweep Speed"},
         {"NAME": "sweep_width", "TYPE": "float", "DEFAULT": 0.3, "MIN": 0.02, "MAX": 1.0, "LABEL": "Sweep Width"},

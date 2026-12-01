@@ -2,7 +2,7 @@
     "DESCRIPTION": "Mandelbrot fractal with decorative pattern overlay",
     "CREDIT": "Ported to Varda ISF",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative"],
+    "CATEGORIES": ["Generator", "Fractal"],
     "INPUTS": [
         {"NAME": "speed", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 3.0, "LABEL": "Speed"},
         {"NAME": "zoom_level", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.5, "MAX": 3.0, "LABEL": "Zoom Level"},

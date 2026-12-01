@@ -2,7 +2,7 @@
     "DESCRIPTION": "Free flight through a six-slot hybrid 3D fractal with Mandelbulb3D-style formulas.",
     "CREDIT": "Varda",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "3D", "Fractal"],
+    "CATEGORIES": ["Generator", "Fractal", "3D"],
     "INPUTS": [
         {"NAME": "throttle", "LABEL": "Throttle", "TYPE": "float", "DEFAULT": 0.0, "MIN": -1.0, "MAX": 1.0},
         {"NAME": "speed", "LABEL": "Speed", "TYPE": "float", "DEFAULT": 0.5, "MIN": 0.0, "MAX": 4.0},

@@ -2,7 +2,7 @@
     "DESCRIPTION": "Lagrangian - Standard Model Lagrangian typed terminal-style with parallax layers",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator"],
+    "CATEGORIES": ["Generator", "Pattern"],
     "INPUTS": [
         {"NAME": "speed",       "LABEL": "Speed",       "TYPE": "float", "DEFAULT": 1.0,  "MIN": 0.1, "MAX": 10.0},
         {"NAME": "text_size",   "LABEL": "Text Size",   "TYPE": "float", "DEFAULT": 0.06, "MIN": 0.02, "MAX": 0.15},

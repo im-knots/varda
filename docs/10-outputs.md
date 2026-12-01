@@ -95,6 +95,8 @@ There are two LUT slots. The **Look LUT** applies before the tonemap, in scene-l
 
 Each card has a **Tonemap** picker. The default, `Show (<curve>)`, uses the curve set in the 🎨 Tonemap panel. Pick another curve to change this output only, or **Show default** to go back. Outputs using the same curve share one pass.
 
+The output's curve applies to the program. A surface that shows a single channel or a sub-mix of channels always uses the show curve.
+
 Over HTTP: `PUT /api/outputs/{uuid}/tonemap` with `{"mode": "AgX"}`, or `{"mode": null}` to use the show curve. See the [API reference](15-api.md).
 
 On HDR outputs only **Bypass** and **Reinhard Extended** apply. The other curves (ACES, AgX, Hable, Uchimura, Lottes, PBR Neutral, Reinhard) are fitted for SDR, so an HDR output uses Bypass instead and the card says so.

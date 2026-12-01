@@ -21,6 +21,7 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
+use crate::output::FinishTarget;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{AnyThread, ClassType, extern_class, msg_send};
@@ -101,10 +102,7 @@ pub struct SyphonManager {
     wgpu_metal_device: Option<Retained<ProtocolObject<dyn MTLDevice>>>,
     /// Publish command queue on wgpu's device. Created lazily.
     publish_queue: Option<Retained<ProtocolObject<dyn MTLCommandQueue>>>,
-    /// RGBA→BGRA conversion pipeline for publishing. Targets `Bgra8UnormSrgb`.
-    /// Built on first publish.
-    convert_pipeline: Option<crate::renderer::blit::BlitPipeline>,
-    /// Publishers by server name. Created on first `publish_frame_gpu`.
+    /// Publishers by server name. Created on first `finish_target`.
     /// Render-thread only.
     servers: HashMap<String, SyphonServerHandle>,
 }
@@ -126,7 +124,7 @@ struct SyphonReceiver {
 }
 
 /// A Syphon publisher. The Metal server and its ring of publish textures live
-/// on the render thread, like `NdiSender`. A wgpu blit converts RGBA→BGRA into
+/// on the render thread, like `NdiSender`. The output's final pass draws into
 /// a ring slot, and Syphon publishes that slot's `MTLTexture` directly.
 struct SyphonServerHandle {
     server: Retained<SyphonMetalServer>,
@@ -135,18 +133,20 @@ struct SyphonServerHandle {
     /// Ring of BGRA textures written by wgpu and published by Syphon.
     slots: Vec<PublishSlot>,
     sched: PublishScheduler,
+    /// The slot handed to the output for this frame's final pass.
+    drawing: Option<usize>,
 }
 
 /// One publish texture, created on wgpu's `MTLDevice` and imported into wgpu,
-/// so the blit renders into the same `MTLTexture` Syphon reads.
+/// so the final pass draws into the same `MTLTexture` Syphon reads.
 struct PublishSlot {
     /// Native handle passed to Syphon's `publishFrameTexture:`.
     mtl: Retained<ProtocolObject<dyn MTLTexture>>,
     /// The same texture in wgpu; kept alive so `view` stays valid.
     _wgpu_texture: wgpu::Texture,
-    /// Render target for the conversion blit.
+    /// Render target for the output's final pass.
     view: wgpu::TextureView,
-    /// Set once this slot's blit completes on the GPU, so Syphon never reads a
+    /// Set once this slot's draw completes on the GPU, so Syphon never reads a
     /// half-rendered texture.
     write_done: Arc<AtomicBool>,
 }
@@ -156,7 +156,7 @@ struct PublishSlot {
 const PUBLISH_RING: usize = 3;
 
 /// Round-robin scheduling of GPU writes and Syphon publishes. Pure index logic,
-/// tested without a GPU. A slot is published only after its blit completes and
+/// tested without a GPU. A slot is published only after its draw completes and
 /// is never overwritten while pending.
 struct PublishScheduler {
     n: usize,
@@ -229,7 +229,6 @@ impl SyphonManager {
             textures: Vec::new(),
             wgpu_metal_device: None,
             publish_queue: None,
-            convert_pipeline: None,
             servers: HashMap::new(),
         }
     }
@@ -427,63 +426,42 @@ impl SyphonManager {
         self.receivers.get(idx).is_some_and(|r| r.connected)
     }
 
-    /// Publishes a composited frame to a Syphon server without a readback.
-    /// Runs an RGBA→BGRA blit from `src_view` (the output's rendered texture)
-    /// into a ring slot shared with Metal, and hands that slot to
-    /// `SyphonMetalServer`.
+    /// The slot the output's final pass draws for `server_name`, or
+    /// [`FinishTarget::Skip`] while the last drawn slot is unpublished.
     ///
-    /// A slot is published only after its blit completes
-    /// (`on_submitted_work_done` → `write_done`); the ring depth covers
-    /// Syphon's in-flight read before a slot is reused.
-    ///
-    /// # Panics
-    ///
-    /// Never in practice: only if the cached Metal device is missing right
-    /// after being set.
-    pub fn publish_frame_gpu(
+    /// Creates the server and its slot ring on first use or a size change,
+    /// and publishes the slot whose draw has completed. A slot is published
+    /// only after its draw completes; the ring depth covers Syphon's
+    /// in-flight read before a slot is reused. [`Self::frame_submitted`]
+    /// follows once the output has submitted the draw.
+    pub fn finish_target(
         &mut self,
         context: &crate::renderer::context::GpuContext,
         server_name: &str,
-        src_view: &wgpu::TextureView,
         width: u32,
         height: u32,
-    ) {
+    ) -> FinishTarget {
         if !self.available || width == 0 || height == 0 {
-            return;
+            return FinishTarget::Skip;
         }
-
         let device = &context.device;
 
-        // 1. wgpu's MTLDevice, so textures, server, and queue share one device.
+        // wgpu's MTLDevice, so textures, server, and queue share one device.
         let Some(mtl_dev) = self.wgpu_metal_device(device) else {
-            return;
+            return FinishTarget::Skip;
         };
 
-        // 2. Publish queue on wgpu's device (wgpu-hal keeps its own queue
-        //    private).
+        // Publish queue on wgpu's device (wgpu-hal keeps its own queue
+        // private).
         if self.publish_queue.is_none() {
             self.publish_queue = mtl_dev.newCommandQueue();
-            if self.publish_queue.is_none() {
-                log::error!("Syphon publish: newCommandQueue returned nil");
-                return;
-            }
         }
+        let Some(pub_queue) = self.publish_queue.as_ref() else {
+            log::error!("Syphon publish: newCommandQueue returned nil");
+            return FinishTarget::Skip;
+        };
 
-        // 3. RGBA→BGRA conversion pipeline.
-        if self.convert_pipeline.is_none() {
-            match crate::renderer::blit::BlitPipeline::new(
-                device,
-                wgpu::TextureFormat::Bgra8UnormSrgb,
-            ) {
-                Ok(p) => self.convert_pipeline = Some(p),
-                Err(e) => {
-                    log::error!("Syphon publish: failed to build convert pipeline: {e}");
-                    return;
-                }
-            }
-        }
-
-        // 4. Server and slot ring, recreated on first use or size change.
+        // Server and slot ring, recreated on first use or size change.
         let need_new = match self.servers.get(server_name) {
             None => true,
             Some(h) => h.width != width || h.height != height,
@@ -497,7 +475,7 @@ impl SyphonManager {
             };
             let Some(server) = server else {
                 log::error!("Syphon publish: failed to create server '{server_name}'");
-                return;
+                return FinishTarget::Skip;
             };
             let mut slots = Vec::with_capacity(PUBLISH_RING);
             for _ in 0..PUBLISH_RING {
@@ -505,7 +483,7 @@ impl SyphonManager {
                     slots.push(s);
                 } else {
                     log::error!("Syphon publish: failed to create publish texture");
-                    return;
+                    return FinishTarget::Skip;
                 }
             }
             self.servers.insert(
@@ -516,17 +494,17 @@ impl SyphonManager {
                     height,
                     slots,
                     sched: PublishScheduler::new(PUBLISH_RING),
+                    drawing: None,
                 },
             );
             log::info!("Syphon server publishing as '{server_name}'");
         }
+        let Some(handle) = self.servers.get_mut(server_name) else {
+            return FinishTarget::Skip;
+        };
 
-        let pipeline = self.convert_pipeline.as_ref().unwrap();
-        let pub_queue = self.publish_queue.as_ref().unwrap();
-        let handle = self.servers.get_mut(server_name).unwrap();
-
-        // 5a. Publish before writing, so a written slot is never overwritten
-        //     unpublished. Only a GPU-complete slot is published.
+        // Publish before drawing, so a drawn slot is never overwritten
+        // unpublished. Only a GPU-complete slot is published.
         let write_done: Vec<bool> = handle
             .slots
             .iter()
@@ -556,40 +534,35 @@ impl SyphonManager {
             }
         }
 
-        // 5b. Blit into a free slot and arm its completion flag for the next
-        //     frame's publish.
-        if let Some(w) = handle.sched.poll_write() {
-            let bind = pipeline.create_bind_group(device, src_view);
-            let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("Syphon Convert Encoder"),
-            });
-            {
-                let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label: Some("Syphon Convert Pass"),
-                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                        view: &handle.slots[w].view,
-                        resolve_target: None,
-                        ops: wgpu::Operations {
-                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                            store: wgpu::StoreOp::Store,
-                        },
-                        depth_slice: None,
-                    })],
-                    depth_stencil_attachment: None,
-                    timestamp_writes: None,
-                    occlusion_query_set: None,
-                    multiview_mask: None,
-                });
-                pipeline.render(&mut rp, &bind);
-            }
-            let flag = handle.slots[w].write_done.clone();
-            flag.store(false, Ordering::SeqCst);
-            context.submit(std::iter::once(encoder.finish()));
-            context
-                .queue
-                .on_submitted_work_done(move || flag.store(true, Ordering::SeqCst));
-            handle.sched.mark_written(w);
+        // A slot handed out and never submitted is handed out again.
+        if handle.drawing.is_none() {
+            handle.drawing = handle.sched.poll_write();
         }
+        match handle.drawing {
+            Some(slot) => FinishTarget::Sink(handle.slots[slot].view.clone()),
+            None => FinishTarget::Skip,
+        }
+    }
+
+    /// The draw into the slot [`Self::finish_target`] gave for `server_name`
+    /// is submitted: arm its completion flag for the next frame's publish.
+    pub fn frame_submitted(
+        &mut self,
+        context: &crate::renderer::context::GpuContext,
+        server_name: &str,
+    ) {
+        let Some(handle) = self.servers.get_mut(server_name) else {
+            return;
+        };
+        let Some(slot) = handle.drawing.take() else {
+            return;
+        };
+        let flag = handle.slots[slot].write_done.clone();
+        flag.store(false, Ordering::SeqCst);
+        context
+            .queue
+            .on_submitted_work_done(move || flag.store(true, Ordering::SeqCst));
+        handle.sched.mark_written(slot);
     }
 
     /// Creates a publish texture on wgpu's `MTLDevice` and imports it into wgpu,
@@ -882,15 +855,25 @@ impl crate::output::share::ShareSender for SyphonManager {
         SyphonManager::is_available(self)
     }
 
+    fn finish_target(
+        &mut self,
+        gpu: &crate::renderer::context::GpuContext,
+        name: &str,
+        width: u32,
+        height: u32,
+    ) -> FinishTarget {
+        SyphonManager::finish_target(self, gpu, name, width, height)
+    }
+
     fn publish(
         &mut self,
         gpu: &crate::renderer::context::GpuContext,
         name: &str,
-        view: &wgpu::TextureView,
-        width: u32,
-        height: u32,
+        _view: &wgpu::TextureView,
+        _width: u32,
+        _height: u32,
     ) {
-        self.publish_frame_gpu(gpu, name, view, width, height);
+        self.frame_submitted(gpu, name);
     }
 }
 
@@ -902,6 +885,7 @@ static SYPHON_OUTPUT: crate::output::share::ShareOutput = crate::output::share::
     name_field: "server_name",
     unavailable: "Syphon is not installed",
     presentation: crate::delivery::presentation::syphon_presentation,
+    finish_format: Some(wgpu::TextureFormat::Bgra8UnormSrgb),
 };
 
 /// The Syphon output type.
@@ -913,6 +897,7 @@ pub fn sink_provider() -> crate::output::share::ShareSinkProvider<SyphonManager>
 mod tests {
     use super::*;
     // Readback types, used only by these tests.
+    use crate::output::FinishTarget;
     use objc2_metal::{MTLOrigin, MTLRegion, MTLSize};
 
     // Host-independent tests: a fresh manager has no clients or sources, so
@@ -1017,6 +1002,50 @@ mod tests {
         assert_eq!(s.poll_write(), Some(1));
     }
 
+    /// Draw `view` into the server's next slot and hand the slot on, as an
+    /// output's final pass does.
+    fn publish_view(
+        mgr: &mut SyphonManager,
+        ctx: &crate::renderer::context::GpuContext,
+        server: &str,
+        view: &wgpu::TextureView,
+        size: u32,
+    ) {
+        let FinishTarget::Sink(slot) = mgr.finish_target(ctx, server, size, size) else {
+            return;
+        };
+        let pipeline = crate::renderer::blit::BlitPipeline::new(
+            &ctx.device,
+            wgpu::TextureFormat::Bgra8UnormSrgb,
+        )
+        .expect("blit pipeline");
+        let bind = pipeline.create_bind_group(&ctx.device, view);
+        let mut encoder = ctx
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("syphon test draw"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &slot,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        store: wgpu::StoreOp::Store,
+                    },
+                    depth_slice: None,
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            pipeline.render(&mut pass, &bind);
+        }
+        ctx.submit(std::iter::once(encoder.finish()));
+        mgr.frame_submitted(ctx, server);
+    }
+
     /// Syphon's fast blit needs an exact format match with its destination,
     /// which is always `MTLPixelFormatBGRA8Unorm`. An `_sRGB` texture takes
     /// the render fallback, which linearizes the picture: 128 arrives as 55.
@@ -1106,12 +1135,12 @@ mod tests {
         );
         let view = src.create_view(&wgpu::TextureViewDescriptor::default());
 
-        // Publish waits for the blit to complete, so this takes several rounds.
+        // Publish waits for the draw to complete, so this takes several rounds.
         // The image is static, so any completed publish is the answer.
         let mut out = vec![0u8; (N * N * 4) as usize];
         let mut matched = false;
         for _ in 0..16 {
-            mgr.publish_frame_gpu(&ctx, SERVER, &view, N, N);
+            publish_view(&mut mgr, &ctx, SERVER, &view, N);
             let _ = ctx.device.poll(wgpu::PollType::wait_indefinitely());
             std::thread::sleep(std::time::Duration::from_millis(4));
             let Some(handle) = mgr.servers.get(SERVER) else {
@@ -1159,6 +1188,208 @@ mod tests {
                 })
                 .collect::<Vec<_>>()
         );
+    }
+
+    /// Linear, premultiplied colors in vertical bands, as a compositing
+    /// texture holds them: grays, a half-transparent white and saturated
+    /// primaries.
+    const OUTPUT_BANDS: [[f32; 4]; 8] = [
+        [0.0, 0.0, 0.0, 1.0],
+        [0.05, 0.05, 0.05, 1.0],
+        [0.2, 0.2, 0.2, 1.0],
+        [0.5, 0.5, 0.5, 1.0],
+        [1.0, 1.0, 1.0, 1.0],
+        [0.5, 0.5, 0.5, 0.5],
+        [1.0, 0.25, 0.0, 1.0],
+        [0.0, 0.6, 0.9, 1.0],
+    ];
+    const OUTPUT_SIZE: u32 = 64;
+
+    fn output_bands_texture(ctx: &crate::renderer::context::GpuContext) -> wgpu::TextureView {
+        let size = wgpu::Extent3d {
+            width: OUTPUT_SIZE,
+            height: OUTPUT_SIZE,
+            depth_or_array_layers: 1,
+        };
+        let texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("syphon output test source"),
+            size,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba16Float,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        let band = OUTPUT_SIZE as usize / OUTPUT_BANDS.len();
+        let bytes: Vec<u8> = (0..OUTPUT_SIZE as usize * OUTPUT_SIZE as usize)
+            .flat_map(|i| OUTPUT_BANDS[(i % OUTPUT_SIZE as usize) / band])
+            .flat_map(|v| half::f16::from_f32(v).to_le_bytes())
+            .collect();
+        ctx.queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            &bytes,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(OUTPUT_SIZE * 8),
+                rows_per_image: Some(OUTPUT_SIZE),
+            },
+            size,
+        );
+        texture.create_view(&wgpu::TextureViewDescriptor::default())
+    }
+
+    /// The BGRA bytes at the middle of each band of what `server` published.
+    fn published_bands(mgr: &SyphonManager, server: &str) -> Option<Vec<[u8; 4]>> {
+        let handle = mgr.servers.get(server)?;
+        let image: Option<Retained<ProtocolObject<dyn MTLTexture>>> =
+            unsafe { msg_send![&handle.server, newFrameImage] };
+        let image = image?;
+        let n = OUTPUT_SIZE as usize;
+        let mut out = vec![0u8; n * n * 4];
+        unsafe {
+            image.getBytes_bytesPerRow_fromRegion_mipmapLevel(
+                std::ptr::NonNull::new(out.as_mut_ptr().cast::<std::ffi::c_void>()).unwrap(),
+                n * 4,
+                MTLRegion {
+                    origin: MTLOrigin { x: 0, y: 0, z: 0 },
+                    size: MTLSize {
+                        width: n,
+                        height: n,
+                        depth: 1,
+                    },
+                },
+                0,
+            );
+        }
+        let band = n / OUTPUT_BANDS.len();
+        Some(
+            (0..OUTPUT_BANDS.len())
+                .map(|i| {
+                    let p = ((n / 2) * n + i * band + band / 2) * 4;
+                    [out[p], out[p + 1], out[p + 2], out[p + 3]]
+                })
+                .collect(),
+        )
+    }
+
+    /// What a Syphon output publishes for the bands picture after `setup`.
+    fn output_publishes(
+        server: &str,
+        setup: impl Fn(&mut crate::output::Output, &crate::renderer::context::GpuContext),
+    ) -> Option<Vec<[u8; 4]>> {
+        use crate::output::{Content, OutputSinkProvider, SinkEnv};
+        let mgr = SyphonManager::new();
+        if !mgr.is_available() {
+            return None;
+        }
+        let ctx = crate::testing::headless_gpu()?;
+        let mut services = crate::source::Services::new();
+        services.insert(mgr);
+        let config = sink_provider().default_config().with("server_name", server);
+        let sink = sink_provider()
+            .create(
+                &config,
+                &mut SinkEnv {
+                    gpu: &ctx,
+                    services: &mut services,
+                    width: OUTPUT_SIZE,
+                    height: OUTPUT_SIZE,
+                },
+            )
+            .expect("sink");
+        let mut output = crate::output::Output::new(
+            &ctx,
+            &services,
+            "o1".into(),
+            "Syphon".into(),
+            sink,
+            (OUTPUT_SIZE, OUTPUT_SIZE),
+        )
+        .expect("output");
+        output.active = true;
+        setup(&mut output, &ctx);
+        let view = output_bands_texture(&ctx);
+        // A slot is published the frame after its draw completes, however long
+        // the GPU takes. The picture is static, so the first frame that
+        // arrives is the answer.
+        for _ in 0..40 {
+            let _ = output.render(
+                &ctx,
+                &mut services,
+                Content::Picture {
+                    view: &view,
+                    fit_aspect: None,
+                },
+                60,
+            );
+            let _ = ctx.device.poll(wgpu::PollType::wait_indefinitely());
+            std::thread::sleep(std::time::Duration::from_millis(4));
+            let bands = published_bands(services.get::<SyphonManager>()?, server);
+            if let Some(bands) = bands.filter(|b| b.iter().any(|px| px[..3] != [0, 0, 0])) {
+                return Some(bands);
+            }
+        }
+        panic!("'{server}' never published a frame");
+    }
+
+    /// The BGRA bytes a receiver gets for each of [`OUTPUT_BANDS`]: sRGB
+    /// encoded, premultiplied alpha kept, dithered by at most one code value.
+    const PUBLISHED_BANDS: [[u8; 4]; 8] = [
+        [0, 0, 0, 255],
+        [63, 63, 63, 255],
+        [123, 123, 123, 255],
+        [188, 188, 188, 255],
+        [255, 255, 255, 255],
+        [187, 187, 187, 128],
+        [0, 137, 255, 255],
+        [243, 203, 0, 255],
+    ];
+
+    fn assert_published(got: &[[u8; 4]], want: impl Iterator<Item = [u8; 4]>, what: &str) {
+        for (band, (got, want)) in got.iter().zip(want).enumerate() {
+            assert!(
+                got.iter().zip(want).all(|(g, w)| g.abs_diff(w) <= 1),
+                "{what}, band {band}: published {got:?}, expected {want:?}"
+            );
+        }
+    }
+
+    /// An output on a Syphon server publishes its finished picture: encoded,
+    /// in BGRA order, with its alpha, whichever way the picture reached the
+    /// final pass.
+    #[test]
+    fn an_output_publishes_its_finished_picture() {
+        use crate::engine::value::render::{EdgeBlendEdge, OutputRotation};
+        let Some(plain) = output_publishes("Varda Output Test Plain", |_, _| {}) else {
+            return; // no Syphon.framework or no GPU on this machine
+        };
+        assert_published(&plain, PUBLISHED_BANDS.into_iter(), "plain");
+
+        let rotated = output_publishes("Varda Output Test Rotated", |output, ctx| {
+            output
+                .set_rotation(ctx, OutputRotation::Deg180)
+                .expect("rotation");
+        })
+        .expect("rotated output");
+        assert_published(&rotated, PUBLISHED_BANDS.into_iter().rev(), "rotated");
+
+        // The blend zone is above the sampled row, so the values are the same
+        // and the picture takes the edge blend's path to the final pass.
+        let blended = output_publishes("Varda Output Test Blended", |output, _| {
+            output.edge_blend.top = EdgeBlendEdge {
+                enabled: true,
+                width: 0.25,
+                gamma: 2.2,
+            };
+        })
+        .expect("blended output");
+        assert_published(&blended, PUBLISHED_BANDS.into_iter(), "blended");
     }
 
     /// `wgpu::hal::metal` trusts an imported texture's declared format, so
@@ -1223,7 +1454,7 @@ mod tests {
 
         let mut imported = None;
         for _ in 0..16 {
-            mgr.publish_frame_gpu(&ctx, SERVER, &src_view, N, N);
+            publish_view(&mut mgr, &ctx, SERVER, &src_view, N);
             let _ = ctx.device.poll(wgpu::PollType::wait_indefinitely());
             std::thread::sleep(std::time::Duration::from_millis(4));
             let Some(handle) = mgr.servers.get(SERVER) else {
@@ -1372,7 +1603,7 @@ mod tests {
         let src_view = src.create_view(&wgpu::TextureViewDescriptor::default());
 
         // One publish creates the server and its surface.
-        mgr.publish_frame_gpu(&ctx, SERVER, &src_view, N, N);
+        publish_view(&mut mgr, &ctx, SERVER, &src_view, N);
         let _ = ctx.device.poll(wgpu::PollType::wait_indefinitely());
         let Some(handle) = mgr.servers.get(SERVER) else {
             panic!("publish did not create a server");
@@ -1389,7 +1620,7 @@ mod tests {
 
         let mut bound = false;
         for _ in 0..40 {
-            mgr.publish_frame_gpu(&ctx, SERVER, &src_view, N, N);
+            publish_view(&mut mgr, &ctx, SERVER, &src_view, N);
             let _ = ctx.device.poll(wgpu::PollType::wait_indefinitely());
             // Syphon's connection manager settles on the run loop.
             let until = NSDate::dateWithTimeIntervalSinceNow(0.02);

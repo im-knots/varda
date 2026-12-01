@@ -2,7 +2,7 @@
     "DESCRIPTION": "Plasma Globe - raymarched electrical arcs writhing inside a glowing plasma sphere, seen through a reflective outer shell",
     "CREDIT": "Varda VJ (ported from 'Plasma Globe' by nimitz, https://www.shadertoy.com/view/XsjXRm)",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative"],
+    "CATEGORIES": ["Generator", "3D Worlds"],
     "INPUTS": [
         {"NAME": "speed", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 3.0, "LABEL": "Speed"},
         {"NAME": "time_scale", "TYPE": "float", "DEFAULT": 1.1, "MIN": 0.0, "MAX": 3.0, "LABEL": "Time Scale"},

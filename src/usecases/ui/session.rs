@@ -60,6 +60,8 @@ pub struct UISession {
     pub toggle_snap: bool,
     /// Toggle the library panel.
     pub toggle_library_panel: bool,
+    /// Switch the library between group and alphabetical order.
+    pub toggle_library_sort: bool,
     /// Toggle the right panel.
     pub toggle_right_panel: bool,
     /// Save workspace (Ctrl+S / Cmd+S). Handled by the runner.
@@ -106,6 +108,7 @@ impl UISession {
             set_grid_size: None,
             toggle_snap: false,
             toggle_library_panel: false,
+            toggle_library_sort: false,
             toggle_right_panel: false,
             save_requested: false,
             undo_requested: false,

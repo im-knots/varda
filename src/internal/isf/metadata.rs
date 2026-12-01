@@ -32,7 +32,7 @@ pub struct ISFMetadata {
     #[serde(rename = "PERSISTENT_BUFFERS")]
     pub persistent_buffers: Option<Vec<String>>,
 
-    /// ISF spec version.
+    /// The shader file's own version (`ISFVSN` is the spec version).
     #[serde(rename = "VSN")]
     pub vsn: Option<String>,
 
@@ -611,11 +611,22 @@ impl ISFMetadata {
         !self.is_generator()
     }
 
-    /// Transition: has the "Transition" category.
+    /// Transition: `startImage` and `endImage` image inputs plus a float
+    /// `progress`, as the ISF spec defines one, or the "Transition" category.
     pub fn is_transition(&self) -> bool {
-        self.categories
-            .as_ref()
-            .is_some_and(|cats| cats.iter().any(|c| c.eq_ignore_ascii_case("transition")))
+        let has = |name: &str, ty: &str| {
+            self.inputs
+                .iter()
+                .flatten()
+                .any(|i| i.name == name && i.input_type == ty)
+        };
+        let by_inputs =
+            has("startImage", "image") && has("endImage", "image") && has("progress", "float");
+        by_inputs
+            || self
+                .categories
+                .as_ref()
+                .is_some_and(|cats| cats.iter().any(|c| c.eq_ignore_ascii_case("transition")))
     }
 
     pub fn is_audio_reactive(&self) -> bool {

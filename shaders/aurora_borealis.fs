@@ -2,7 +2,7 @@
     "DESCRIPTION": "Aurora: thin emissive curtains over a dark sky, with field-aligned rays, a sharp lower edge and color that follows height",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative"],
+    "CATEGORIES": ["Generator", "Space"],
     "INPUTS": [
         {"NAME": "speed", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 8.0, "LABEL": "Speed"},
         {"NAME": "activity", "TYPE": "float", "DEFAULT": 0.44, "MIN": 0.0, "MAX": 1.0, "LABEL": "Activity"},

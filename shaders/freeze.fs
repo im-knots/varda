@@ -2,7 +2,7 @@
     "DESCRIPTION": "Freeze - holds a frame, or re-grabs it at a set rate for a stutter",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Filter", "Stylize"],
+    "CATEGORIES": ["Filter", "Time"],
     "INPUTS": [
         {"NAME": "inputImage", "TYPE": "image"},
         {"NAME": "freeze_on", "LABEL": "Freeze", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0},

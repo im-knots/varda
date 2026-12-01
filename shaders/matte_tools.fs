@@ -2,7 +2,7 @@
     "DESCRIPTION": "Matte Tools - erode, dilate, smooth and feather the alpha of a key",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Filter", "Color"],
+    "CATEGORIES": ["Filter", "Key & Mask"],
     "INPUTS": [
         {"NAME": "inputImage", "TYPE": "image"},
         {"NAME": "operation", "LABEL": "Operation", "TYPE": "long", "DEFAULT": 2, "VALUES": [0, 1, 2, 3, 4, 5], "LABELS": ["Erode", "Dilate", "Open", "Close", "Median", "Feather"]},

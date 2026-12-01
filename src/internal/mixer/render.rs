@@ -545,7 +545,12 @@ impl Mixer {
         // keeps both passes unchanged.
         self.swap_master_tap();
         let t_mixer_composite = std::time::Instant::now();
-        let composite_cmds = self.composite_channels(context);
+        // The master chain alternates between two textures. With an odd number of effects the
+        // channels composite into the other one, so the last effect lands in the composite and
+        // nothing is copied back.
+        let odd_master_chain =
+            self.master_effects.iter().filter(|e| e.is_active()).count() % 2 == 1;
+        let composite_cmds = self.composite_channels(context, odd_master_chain);
         let mixer_composite_us = t_mixer_composite.elapsed().as_micros();
 
         let t_master_fx = std::time::Instant::now();
@@ -554,6 +559,7 @@ impl Mixer {
             audio_data,
             time,
             free_run_time.is_none(),
+            odd_master_chain,
             composite_cmds,
         );
         let master_fx_us = t_master_fx.elapsed().as_micros();
@@ -728,8 +734,21 @@ impl Mixer {
         Ok(())
     }
 
-    fn composite_channels(&mut self, context: &GpuContext) -> Vec<wgpu::CommandBuffer> {
+    /// Composite the channels into the effect ping texture when `into_ping`, else into the
+    /// composite texture.
+    fn composite_channels(
+        &mut self,
+        context: &GpuContext,
+        into_ping: bool,
+    ) -> Vec<wgpu::CommandBuffer> {
         let mut cmd_buffers: Vec<wgpu::CommandBuffer> = Vec::new();
+        let composite = (&self.composite_texture, &self.composite_view);
+        let ping = (&self.effect_ping_texture, &self.effect_ping_view);
+        let (target, scratch) = if into_ping {
+            (ping, composite)
+        } else {
+            (composite, ping)
+        };
         let channel_count = self.channels.len();
         if channel_count == 0 {
             let mut encoder =
@@ -742,7 +761,7 @@ impl Mixer {
                 let _pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: Some("Mixer Clear Pass"),
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                        view: &self.composite_view,
+                        view: target.1,
                         resolve_target: None,
                         ops: wgpu::Operations {
                             load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -788,7 +807,7 @@ impl Mixer {
                 context,
                 &self.channels[0].composite_view,
                 &self.channels[1].composite_view,
-                &self.composite_view,
+                target.1,
                 &uniforms,
                 transition.params.buffer(),
             );
@@ -823,8 +842,8 @@ impl Mixer {
         LayerStack::new(
             &self.fold_pipeline,
             &context.device,
-            (&self.composite_texture, &self.composite_view),
-            (&self.effect_ping_texture, &self.effect_ping_view),
+            target,
+            scratch,
             std::iter::repeat_n(LayerKind::Blended, layers.len()),
             wgpu::Color::TRANSPARENT,
         )
@@ -833,11 +852,18 @@ impl Mixer {
         cmd_buffers
     }
 
-    /// Prepare sub-mix textures for all unique multi-channel surface sources.
+    /// Prepare sub-mix textures for all unique multi-channel surface sources, graded with the
+    /// mixer's curve and the calibration LUT.
     pub fn prepare_sub_mixes(&mut self, sources: &[Vec<usize>], context: &GpuContext) {
         let needed: std::collections::HashSet<Vec<usize>> = sources.iter().cloned().collect();
         self.sub_mix_cache.retain(|k, _| needed.contains(k));
 
+        let tonemap = self.tonemap_mode != TonemapMode::Bypass;
+        if tonemap && !sources.is_empty() {
+            // The program transforms share this pipeline and leave their own curve in it.
+            self.tonemap_pipeline
+                .set_mode(&context.queue, self.tonemap_mode);
+        }
         for mut indices in sources.iter().cloned() {
             indices.sort_unstable();
             indices.dedup();
@@ -848,41 +874,52 @@ impl Mixer {
                 let view = tex.create_view(&wgpu::TextureViewDescriptor::default());
                 self.sub_mix_cache.insert(indices.clone(), (tex, view));
             }
-            self.composite_sub_mix(&indices, context);
+            let (sub_tex, sub_view) = &self.sub_mix_cache[&indices];
+            let sub = (sub_tex, sub_view);
+            let ping = (&self.effect_ping_texture, &self.effect_ping_view);
+            let lut = self.active_lut.as_ref();
 
-            // Tonemap the sub-mix in place, using effect_ping as scratch; composite_sub_mix has
-            // finished with it.
-            if let Some((sub_tex, sub_view)) = self.sub_mix_cache.get(&indices) {
-                tonemap_in_place(
-                    self.tonemap_mode,
-                    &self.tonemap_pipeline,
-                    sub_tex,
-                    sub_view,
-                    &self.effect_ping_texture,
-                    &self.effect_ping_view,
-                    context,
-                );
+            // Each grading pass reads one texture and writes the other, so the channels fold
+            // into whichever makes the last pass land in the sub-mix texture.
+            let grading_passes = usize::from(tonemap) + usize::from(lut.is_some());
+            let (folded, scratch) = if grading_passes % 2 == 1 {
+                (ping, sub)
+            } else {
+                (sub, ping)
+            };
+            let mut cmd_buffers = self.composite_sub_mix(&indices, folded, scratch, context);
+            if grading_passes > 0 {
+                let mut encoder =
+                    context
+                        .device
+                        .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                            label: Some("Sub-mix Grade Encoder"),
+                        });
+                let mut source = folded.1;
+                if tonemap {
+                    let target = if lut.is_some() { ping.1 } else { sub.1 };
+                    self.tonemap_pipeline
+                        .render(&context.device, &mut encoder, source, target);
+                    source = target;
+                }
+                if let Some(lut) = lut {
+                    self.lut_pipeline
+                        .render(&context.device, &mut encoder, source, sub.1, lut);
+                }
+                cmd_buffers.push(encoder.finish());
             }
-            if let Some((sub_tex, sub_view)) = self.sub_mix_cache.get(&indices) {
-                apply_lut_in_place(
-                    &self.lut_pipeline,
-                    self.active_lut.as_ref(),
-                    sub_tex,
-                    sub_view,
-                    &self.effect_ping_texture,
-                    &self.effect_ping_view,
-                    context,
-                );
-            }
+            context.submit(cmd_buffers);
         }
     }
 
-    /// Composite a specific subset of channels into the cached sub-mix texture.
-    fn composite_sub_mix(&self, indices: &[usize], context: &GpuContext) {
-        let Some((sub_tex, sub_view)) = self.sub_mix_cache.get(indices) else {
-            return;
-        };
-
+    /// Record the fold of a subset of channels into `target`, over black.
+    fn composite_sub_mix(
+        &self,
+        indices: &[usize],
+        target: (&wgpu::Texture, &wgpu::TextureView),
+        scratch: (&wgpu::Texture, &wgpu::TextureView),
+        context: &GpuContext,
+    ) -> Vec<wgpu::CommandBuffer> {
         let opacities = self.compositing_opacities();
 
         let layers: Vec<BlendLayer<'_>> = indices
@@ -902,8 +939,8 @@ impl Mixer {
         LayerStack::new(
             &self.fold_pipeline,
             &context.device,
-            (sub_tex, sub_view),
-            (&self.effect_ping_texture, &self.effect_ping_view),
+            target,
+            scratch,
             std::iter::repeat_n(LayerKind::Blended, layers.len()),
             wgpu::Color::BLACK,
         )
@@ -920,7 +957,7 @@ impl Mixer {
                 let _pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: Some("Sub-mix Clear Pass"),
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                        view: sub_view,
+                        view: target.1,
                         resolve_target: None,
                         ops: wgpu::Operations {
                             load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -936,10 +973,7 @@ impl Mixer {
             }
             cmd_buffers.push(encoder.finish());
         }
-
-        if !cmd_buffers.is_empty() {
-            context.submit(cmd_buffers);
-        }
+        cmd_buffers
     }
 
     /// Compute per-channel compositing opacities.
@@ -966,6 +1000,7 @@ impl Mixer {
         audio_data: &crate::audio::AudioData,
         time: f32,
         live: bool,
+        composite_in_ping: bool,
         mut cmd_buffers: Vec<wgpu::CommandBuffer>,
     ) -> Result<()> {
         if self.master_effects.is_empty() {
@@ -988,7 +1023,8 @@ impl Mixer {
             [0.0; 4],
         );
 
-        let mut read_from_composite = true;
+        let mut read_from_composite = !composite_in_ping;
+        let mut result = Ok(());
 
         for effect in &mut self.master_effects {
             if !effect.is_active() {
@@ -1001,17 +1037,21 @@ impl Mixer {
                 (&self.effect_ping_view, &self.composite_view)
             };
 
-            effect.apply(
+            result = effect.apply(
                 context,
                 input_view,
                 output_view,
                 &uniforms,
                 live,
                 &mut cmd_buffers,
-            )?;
+            );
+            if result.is_err() {
+                break;
+            }
             read_from_composite = !read_from_composite;
         }
 
+        // Only a failed effect leaves the result in the ping texture.
         if !read_from_composite {
             let mut encoder =
                 context
@@ -1031,7 +1071,7 @@ impl Mixer {
             context.submit(cmd_buffers);
         }
 
-        Ok(())
+        result
     }
 
     /// Exchange `composite_*` with the master tap target, when one exists.
@@ -1073,8 +1113,13 @@ impl Mixer {
                 self.program_cache.insert(key, (tex, view));
             }
 
-            // Source and destination are distinct textures, so no scratch copy is needed.
+            // With a calibration LUT the curve lands in the scratch texture and the LUT in the
+            // program; without one the curve lands in the program.
             let target = &self.program_cache[&key].1;
+            let lut = self
+                .active_lut
+                .as_ref()
+                .filter(|_| key.takes_calibration_lut());
             let mut encoder =
                 context
                     .device
@@ -1086,26 +1131,27 @@ impl Mixer {
                 &context.queue,
                 &mut encoder,
                 self.program_source(),
-                target,
+                if lut.is_some() {
+                    &self.effect_ping_view
+                } else {
+                    target
+                },
                 crate::renderer::tonemap::OutputTransform {
                     mode: key.tonemap,
                     headroom: key.headroom(),
                 },
             );
-            context.submit(Some(encoder.finish()));
-
-            if key.takes_calibration_lut() {
-                let (tex, view) = &self.program_cache[&key];
-                apply_lut_in_place(
-                    &self.lut_pipeline,
-                    self.active_lut.as_ref(),
-                    tex,
-                    view,
-                    &self.effect_ping_texture,
+            if let Some(lut) = lut {
+                self.lut_pipeline.render(
+                    &context.device,
+                    &mut encoder,
                     &self.effect_ping_view,
-                    context,
+                    target,
+                    lut,
                 );
             }
+            // Each key writes the shared curve uniform, so each submits before the next writes.
+            context.submit(Some(encoder.finish()));
         }
     }
 
@@ -1192,6 +1238,11 @@ impl Mixer {
         self.tonemapped_channel_cache
             .retain(|idx, _| channel_indices.contains(idx));
 
+        if !channel_indices.is_empty() {
+            // The program transforms share this pipeline and leave their own curve in it.
+            self.tonemap_pipeline
+                .set_mode(&context.queue, self.tonemap_mode);
+        }
         for &ch_idx in channel_indices {
             let ch_view = match self.channels.get(ch_idx) {
                 Some(ch) => &ch.composite_view,
@@ -1207,42 +1258,34 @@ impl Mixer {
                 self.tonemapped_channel_cache.insert(ch_idx, (tex, view));
             }
 
-            // Tonemap directly from the channel composite into the cached texture.
-            let tonemap_target = &self.tonemapped_channel_cache[&ch_idx].1;
+            // The curve lands in the cached texture, or in the scratch texture when a LUT
+            // follows it.
+            let target = &self.tonemapped_channel_cache[&ch_idx].1;
             let mut encoder =
                 context
                     .device
                     .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                         label: Some("Channel Tonemap Encoder"),
                     });
-            self.tonemap_pipeline
-                .render(&context.device, &mut encoder, ch_view, tonemap_target);
-            context.submit(Some(encoder.finish()));
-
-            // Apply LUT to the tonemapped channel copy
             if let Some(lut) = &self.active_lut {
-                let (cache_tex, cache_view) = &self.tonemapped_channel_cache[&ch_idx];
-                let mut lut_encoder =
-                    context
-                        .device
-                        .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                            label: Some("Channel LUT Encoder"),
-                        });
-                // Copy cache → effect_ping, then LUT ping → cache
-                lut_encoder.copy_texture_to_texture(
-                    cache_tex.as_image_copy(),
-                    self.effect_ping_texture.as_image_copy(),
-                    cache_tex.size(),
+                self.tonemap_pipeline.render(
+                    &context.device,
+                    &mut encoder,
+                    ch_view,
+                    &self.effect_ping_view,
                 );
                 self.lut_pipeline.render(
                     &context.device,
-                    &mut lut_encoder,
+                    &mut encoder,
                     &self.effect_ping_view,
-                    cache_view,
+                    target,
                     lut,
                 );
-                context.submit(Some(lut_encoder.finish()));
+            } else {
+                self.tonemap_pipeline
+                    .render(&context.device, &mut encoder, ch_view, target);
             }
+            context.submit(Some(encoder.finish()));
         }
     }
 
@@ -1296,78 +1339,6 @@ fn raw_gpu_load_ratio(
     } else {
         1.0
     })
-}
-
-/// Tonemap a texture in-place using a scratch texture for the copy.
-/// Skips the pass in Bypass mode.
-fn tonemap_in_place(
-    mode: crate::renderer::tonemap::TonemapMode,
-    pipeline: &crate::renderer::tonemap::TonemapPipeline,
-    target_tex: &wgpu::Texture,
-    target_view: &wgpu::TextureView,
-    scratch_tex: &wgpu::Texture,
-    scratch_view: &wgpu::TextureView,
-    context: &GpuContext,
-) {
-    use crate::renderer::tonemap::TonemapMode;
-
-    if mode == TonemapMode::Bypass {
-        return;
-    }
-
-    let mut encoder = context
-        .device
-        .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("Tonemap Encoder"),
-        });
-
-    // Copy target → scratch so the shader can read scratch and write back to target.
-    encoder.copy_texture_to_texture(
-        target_tex.as_image_copy(),
-        scratch_tex.as_image_copy(),
-        target_tex.size(),
-    );
-
-    pipeline.render(&context.device, &mut encoder, scratch_view, target_view);
-    context.submit(Some(encoder.finish()));
-}
-
-/// Apply a LUT to a texture in-place using a scratch texture.
-/// No-op if no LUT is loaded.
-fn apply_lut_in_place(
-    pipeline: &crate::renderer::lut::LutPipeline,
-    lut: Option<&crate::renderer::lut::LoadedLut>,
-    target_tex: &wgpu::Texture,
-    target_view: &wgpu::TextureView,
-    scratch_tex: &wgpu::Texture,
-    scratch_view: &wgpu::TextureView,
-    context: &GpuContext,
-) {
-    let Some(lut) = lut else {
-        return;
-    };
-
-    let mut encoder = context
-        .device
-        .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("LUT Encoder"),
-        });
-
-    // Copy target → scratch so the shader can read scratch and write back to target.
-    encoder.copy_texture_to_texture(
-        target_tex.as_image_copy(),
-        scratch_tex.as_image_copy(),
-        target_tex.size(),
-    );
-
-    pipeline.render(
-        &context.device,
-        &mut encoder,
-        scratch_view,
-        target_view,
-        lut,
-    );
-    context.submit(Some(encoder.finish()));
 }
 
 #[cfg(test)]

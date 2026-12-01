@@ -2,7 +2,7 @@
     "DESCRIPTION": "Old Film - vintage film projector look with scratches and flicker",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Filter", "Stylize"],
+    "CATEGORIES": ["Filter", "Retro"],
     "INPUTS": [
         {"NAME": "inputImage", "TYPE": "image"},
         {"NAME": "scratch_amount", "LABEL": "Scratches", "TYPE": "float", "DEFAULT": 0.3, "MIN": 0.0, "MAX": 1.0},

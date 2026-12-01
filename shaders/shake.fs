@@ -2,7 +2,7 @@
     "DESCRIPTION": "Shake - handheld camera shake with smooth noise, rotation and motion blur",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Filter", "Distort"],
+    "CATEGORIES": ["Filter", "Transform", "Distort"],
     "INPUTS": [
         {"NAME": "inputImage", "TYPE": "image"},
         {"NAME": "rate", "LABEL": "Rate", "TYPE": "float", "DEFAULT": 2.0, "MIN": 0.0, "MAX": 20.0},

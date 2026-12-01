@@ -2,7 +2,7 @@
     "DESCRIPTION": "Film Grain - analog film grain noise overlay",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Filter", "Stylize"],
+    "CATEGORIES": ["Filter", "Retro"],
     "INPUTS": [
         {"NAME": "inputImage", "TYPE": "image"},
         {"NAME": "grain_amount", "LABEL": "Amount", "TYPE": "float", "DEFAULT": 0.15, "MIN": 0.0, "MAX": 0.5},

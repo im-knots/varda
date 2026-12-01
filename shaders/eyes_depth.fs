@@ -2,7 +2,7 @@
     "DESCRIPTION": "Kinect Eyes - a grid of procedural cartoon eyes that track people seen by a depth sensor. The gaze follows the motion-weighted centroid of whoever is in the sensor's field of view, the lids open as someone approaches, and sudden movement makes the pupils dilate. Requires an attached depth sensor (Kinect v1).",
     "CREDIT": "Varda VJ (eye rendering ported from a Shadertoy 'eyes' generator sketch; cosine palette technique by Inigo Quilez)",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative", "Interactive"],
+    "CATEGORIES": ["Generator", "Depth Sensor", "Interactive"],
     "INPUTS": [
         {"NAME": "speed", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 3.0, "LABEL": "Speed"},
         {"NAME": "eyes_x", "TYPE": "float", "DEFAULT": 5.0, "MIN": 1.0, "MAX": 12.0, "LABEL": "Eyes Across"},

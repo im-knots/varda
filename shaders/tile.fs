@@ -2,7 +2,7 @@
     "DESCRIPTION": "Tile - repeat/tile the image in a grid",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Filter", "Stylize"],
+    "CATEGORIES": ["Filter", "Transform"],
     "INPUTS": [
         {"NAME": "inputImage", "TYPE": "image"},
         {"NAME": "tile_x", "LABEL": "Tiles X", "TYPE": "float", "DEFAULT": 3.0, "MIN": 1.0, "MAX": 16.0},

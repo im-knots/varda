@@ -7,6 +7,7 @@ use super::{
 };
 use crate::BlendMode;
 use crate::channel::DeckRenderFps;
+use crate::engine::types::ShaderListing;
 use crate::engine::value::provider::{
     ControlStatus, LibraryEntry, LibrarySection, ProviderTypeSnapshot,
 };
@@ -280,11 +281,11 @@ impl UIData {
         };
 
         UIData {
-            filters: vec![
-                ("test_effect".to_string(), 0),
-                ("ch_effect".to_string(), 1),
-                ("master_effect".to_string(), 2),
-            ],
+            filters: std::sync::Arc::new(vec![
+                ShaderListing::bare("test_effect", 0),
+                ShaderListing::bare("ch_effect", 1),
+                ShaderListing::bare("master_effect", 2),
+            ]),
             shader_count: 7,
             channels: vec![channel_a, channel_b],
             master_effect_info: vec![crate::usecases::ui::EffectInfo {
@@ -380,6 +381,7 @@ impl UIData {
             camera_detect_mode: CameraDetectMode::Off,
             camera_detect_contours: vec![],
             library_panel_open: true,
+            library_sort: crate::engine::value::editor::LibrarySort::Groups,
             right_panel_open: true,
             stage_editor_grid_size: 0.05,
             stage_editor_snap: true,

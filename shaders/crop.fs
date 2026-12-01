@@ -2,7 +2,7 @@
     "DESCRIPTION": "Crop - mask/crop with adjustable edges",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Filter", "Stylize"],
+    "CATEGORIES": ["Filter", "Transform"],
     "INPUTS": [
         {"NAME": "inputImage", "TYPE": "image"},
         {"NAME": "crop_left", "LABEL": "Left", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0},

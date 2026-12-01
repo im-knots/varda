@@ -2,7 +2,7 @@
     "DESCRIPTION": "Star Nest - volumetric raymarched star-field/nebula tunnel built from an iterated absolute-inversion fractal density field, with a look_at-driven dual-plane camera rotation",
     "CREDIT": "Varda VJ (ported from Pablo Roman Andrioli's 'Star Nest', MIT licensed, https://www.shadertoy.com/view/XlfGRj)",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative"],
+    "CATEGORIES": ["Generator", "Space"],
     "INPUTS": [
         {"NAME": "speed", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 3.0, "LABEL": "Speed"},
         {"NAME": "iterations", "TYPE": "float", "GROUP": "Form", "DEFAULT": 17.0, "MIN": 4.0, "MAX": 24.0, "LABEL": "Fractal Iterations"},

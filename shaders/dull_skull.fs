@@ -2,7 +2,7 @@
     "DESCRIPTION": "Dull Skull - anatomically detailed skull SDF with jaw animation",
     "CREDIT": "KATUR (CC BY-NC 4.0), ported to Varda ISF",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative"],
+    "CATEGORIES": ["Generator", "3D Worlds"],
     "INPUTS": [
         {"NAME": "speed", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 3.0, "LABEL": "Speed"},
         {"NAME": "rot_speed", "TYPE": "float", "GROUP": "Camera", "DEFAULT": 0.4, "MIN": 0.0, "MAX": 2.0, "LABEL": "Sway Speed"},

@@ -2,7 +2,7 @@
     "DESCRIPTION": "Chroma Key - picks a target color and sets matching pixels to a given opacity",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Filter", "Color"],
+    "CATEGORIES": ["Filter", "Key & Mask"],
     "INPUTS": [
         {"NAME": "inputImage", "TYPE": "image"},
         {"NAME": "target_color", "TYPE": "color", "DEFAULT": [0.0, 1.0, 0.0, 1.0], "LABEL": "Target Color"},

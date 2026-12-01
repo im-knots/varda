@@ -1,7 +1,7 @@
 /*{
     "DESCRIPTION": "Mirror and kaleidoscope effect with multiple reflection modes",
     "CREDIT": "Varda VJ",
-    "CATEGORIES": ["Filter", "Geometry"],
+    "CATEGORIES": ["Filter", "Transform"],
     "INPUTS": [
         { "NAME": "inputImage", "TYPE": "image" },
         { "NAME": "segments", "TYPE": "float", "DEFAULT": 6.0, "MIN": 2.0, "MAX": 16.0, "LABEL": "Segments" },

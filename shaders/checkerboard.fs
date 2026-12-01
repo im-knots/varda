@@ -2,7 +2,7 @@
     "DESCRIPTION": "Checkerboard pattern generator",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator"],
+    "CATEGORIES": ["Generator", "Basic"],
     "INPUTS": [
         {"NAME": "grid_size", "TYPE": "float", "DEFAULT": 8.0, "MIN": 1.0, "MAX": 64.0, "LABEL": "Grid Size"},
         {"NAME": "rotation", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 6.283, "LABEL": "Rotation"},

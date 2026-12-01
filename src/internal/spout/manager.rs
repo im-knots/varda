@@ -547,6 +547,7 @@ static SPOUT_OUTPUT: crate::output::share::ShareOutput = crate::output::share::S
     name_field: "sender_name",
     unavailable: "Spout is available on Windows only",
     presentation: crate::delivery::presentation::spout_presentation,
+    finish_format: None,
 };
 
 /// The Spout output type.

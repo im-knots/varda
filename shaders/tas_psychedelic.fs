@@ -2,7 +2,7 @@
     "DESCRIPTION": "TAS Visuals - layered psychedelic bilateral ornamental art",
     "CREDIT": "Inspired by TAS Visuals aesthetic",
     "ISFVSN": "2",
-    "CATEGORIES": ["Generator"],
+    "CATEGORIES": ["Generator", "Pattern"],
     "INPUTS": [
         {"NAME": "bg_color",        "TYPE": "color",  "DEFAULT": [0.0, 0.0, 0.0, 0.0]},
         {"NAME": "snake_density",   "TYPE": "float",  "DEFAULT": 8.0, "MIN": 1.0, "MAX": 30.0},

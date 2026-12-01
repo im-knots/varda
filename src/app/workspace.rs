@@ -1042,6 +1042,7 @@ mod tests {
         app.session.editor_prefs = EditorPrefs {
             stage_editor_open: true,
             library_panel_open: true,
+            library_sort: crate::engine::value::editor::LibrarySort::Alphabetical,
             ..Default::default()
         };
         app.save_workspace().expect("save workspace");
@@ -1054,6 +1055,10 @@ mod tests {
         let loaded = loaded.editor_prefs.expect("should return editor prefs");
         assert!(loaded.stage_editor_open);
         assert!(loaded.library_panel_open);
+        assert_eq!(
+            loaded.library_sort,
+            crate::engine::value::editor::LibrarySort::Alphabetical
+        );
     }
 
     /// Saving without GUI editor prefs keeps the ones loaded from disk.

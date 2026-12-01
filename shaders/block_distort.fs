@@ -2,7 +2,7 @@
     "DESCRIPTION": "Block Distort - scrambles image in blocky chunks",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Filter", "Distort", "Glitch"],
+    "CATEGORIES": ["Filter", "Glitch", "Distort"],
     "INPUTS": [
         {"NAME": "inputImage", "TYPE": "image"},
         {"NAME": "block_size", "LABEL": "Block Size", "TYPE": "float", "DEFAULT": 8.0, "MIN": 2.0, "MAX": 32.0},

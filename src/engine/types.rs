@@ -363,12 +363,42 @@ pub struct TimecodeSnapshot {
 
 // ── Registry Snapshot ──────────────────────────────────────────────
 
+/// One generator or effect in library order.
+#[derive(Clone, Debug)]
+pub struct ShaderListing {
+    pub name: String,
+    /// Index into the registry's alphabetical generator or filter list.
+    pub index: usize,
+    /// Left out of the published state, like `LibraryEntry::info`.
+    pub info: std::sync::Arc<crate::engine::value::provider::ShaderInfo>,
+}
+
+/// Published as a `[name, index]` pair, the shape state clients already read.
+impl Serialize for ShaderListing {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        (&self.name, self.index).serialize(serializer)
+    }
+}
+
+impl ShaderListing {
+    /// A listing with no header details, for tests and fixtures.
+    #[must_use]
+    pub fn bare(name: &str, index: usize) -> Self {
+        Self {
+            name: name.into(),
+            index,
+            info: std::sync::Arc::default(),
+        }
+    }
+}
+
 #[derive(Clone, Serialize)]
 pub struct RegistrySnapshot {
-    /// Generator shaders: (name, index)
-    pub generators: Vec<(String, usize)>,
-    /// Filter shaders: (name, index)
-    pub filters: Vec<(String, usize)>,
+    /// Generator shaders in library order. Shared with the registry, which
+    /// rebuilds it only when the shader set changes.
+    pub generators: std::sync::Arc<Vec<ShaderListing>>,
+    /// Filter shaders in library order.
+    pub filters: std::sync::Arc<Vec<ShaderListing>>,
     /// Total shader count
     pub shader_count: usize,
 }
@@ -840,6 +870,12 @@ pub struct RunningAnalyzerSnapshot {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn shader_listings_publish_as_name_index_pairs() {
+        let json = serde_json::to_value(ShaderListing::bare("Blur", 3)).unwrap();
+        assert_eq!(json, serde_json::json!(["Blur", 3]));
+    }
+
     use super::*;
 
     // ── EffectTarget tests ───────────────────────────────────────────
@@ -931,8 +967,8 @@ mod tests {
                 monitors: vec![],
             },
             registry: RegistrySnapshot {
-                generators: vec![],
-                filters: vec![],
+                generators: std::sync::Arc::default(),
+                filters: std::sync::Arc::default(),
                 shader_count: 0,
             },
             midi: MidiSnapshot {
@@ -1022,8 +1058,8 @@ mod tests {
                 monitors: vec![],
             },
             registry: RegistrySnapshot {
-                generators: vec![("Sine".into(), 0)],
-                filters: vec![],
+                generators: std::sync::Arc::new(vec![ShaderListing::bare("Sine", 0)]),
+                filters: std::sync::Arc::default(),
                 shader_count: 1,
             },
             midi: MidiSnapshot {

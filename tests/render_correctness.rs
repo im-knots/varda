@@ -736,6 +736,209 @@ fn deck_effect_transforms_pixels() {
     assert_lo(twice[2], "inverted-twice.B");
 }
 
+/// Channel and master effect chains of every length end in the composite.
+///
+/// A chain alternates between two textures, and where the decks or channels
+/// composite depends on whether the chain is odd. `invert` turns black white,
+/// so an odd number of effects reads white and an even number black. The
+/// second frame must match the first, since each frame starts from what the
+/// last one left in both textures.
+#[test]
+fn channel_and_master_effect_chains_end_in_the_composite() {
+    let Some(ctx) = headless_gpu() else {
+        return;
+    };
+    let invert = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("shaders/invert.fs");
+    let effect = || {
+        let shader = varda::isf::ISFShader::from_file(&invert).expect("parse invert.fs");
+        varda::deck::Effect::new(&ctx, shader).expect("effect")
+    };
+    let mixer_with = |decks: usize, channel_fx: usize, master_fx: usize| {
+        let mut mixer = new_mixer(&ctx);
+        let ch = mixer.channel_mut(0).unwrap();
+        for _ in 0..decks {
+            ch.add_deck(Deck::solid_color(&ctx, [0.0, 0.0, 0.0, 1.0], W, H));
+        }
+        for _ in 0..channel_fx {
+            ch.add_effect(effect());
+        }
+        for _ in 0..master_fx {
+            mixer.add_master_effect(effect());
+        }
+        mixer
+    };
+
+    for channel_fx in 0..=3 {
+        for master_fx in 0..=3 {
+            let mut mixer = mixer_with(1, channel_fx, master_fx);
+            for frame in 0..2 {
+                let px = center(&render_and_read(&ctx, &mut mixer));
+                let label = format!("{channel_fx} channel, {master_fx} master, frame {frame}");
+                if (channel_fx + master_fx) % 2 == 1 {
+                    assert_hi(px[0], &label);
+                    assert_hi(px[2], &label);
+                } else {
+                    assert_lo(px[0], &label);
+                    assert_lo(px[2], &label);
+                }
+            }
+        }
+    }
+
+    // A channel with no decks clears before its chain runs, whatever the chain's length.
+    let empty = |channel_fx: usize| {
+        let mut mixer = mixer_with(0, channel_fx, 0);
+        render_once(&ctx, &mut mixer);
+        center(&render_and_read(&ctx, &mut mixer))
+    };
+    assert_eq!(empty(1), empty(3), "odd chains over an empty channel");
+    assert_eq!(empty(0), empty(2), "even chains over an empty channel");
+}
+
+// ── Output sources ───────────────────────────────────────────────────
+
+/// A mixer whose channels each hold one opaque solid deck, bottom first.
+fn solid_channels(ctx: &GpuContext, mode: TonemapMode, colors: &[[f32; 4]]) -> Mixer {
+    let mut mixer = Mixer::new(ctx, W, H).expect("mixer");
+    mixer.set_tonemap_mode(&ctx.queue, mode);
+    for _ in 2..colors.len() {
+        mixer.add_channel(ctx, W, H).expect("channel");
+    }
+    for (i, &color) in colors.iter().enumerate() {
+        mixer
+            .channel_mut(i)
+            .unwrap()
+            .add_deck(Deck::solid_color(ctx, color, W, H));
+    }
+    // With two channels the crossfader picks the second.
+    mixer.set_crossfader(1.0);
+    mixer
+}
+
+/// A LUT that inverts every channel, so applying it is visible.
+fn invert_lut() -> varda::renderer::lut::ParsedLut {
+    let data_3d = (0..8u8)
+        .flat_map(|i| [i & 1, (i >> 1) & 1, (i >> 2) & 1])
+        .map(|bit| 1.0 - f32::from(bit))
+        .collect();
+    varda::renderer::lut::ParsedLut {
+        title: None,
+        size_3d: 2,
+        data_3d,
+        domain_min: [0.0; 3],
+        domain_max: [1.0; 3],
+        shaper: None,
+    }
+}
+
+/// One frame, then what the outputs prepare from it, in the engine's order.
+fn render_sources(
+    ctx: &GpuContext,
+    mixer: &mut Mixer,
+    sub_mix: &[usize],
+    channel: usize,
+    programs: &[varda::mixer::ProgramKey],
+) {
+    render_once(ctx, mixer);
+    mixer.prepare_sub_mixes(&[sub_mix.to_vec()], ctx);
+    mixer.prepare_channel_tonemaps(&[channel], ctx);
+    mixer.prepare_programs(programs, ctx);
+}
+
+fn center_of(ctx: &GpuContext, view: &wgpu::TextureView) -> [f32; 4] {
+    center(&read_rgba16f(ctx, view.texture(), W, H))
+}
+
+fn assert_same_rgb(a: [f32; 4], b: [f32; 4], label: &str) {
+    for i in 0..3 {
+        assert_near(a[i], b[i], 0.01, &format!("{label}, component {i}"));
+    }
+}
+
+/// A sub-mix shows only its channels, and it and a single-channel source are
+/// graded exactly as the program is: the same curve, then the calibration LUT.
+///
+/// Red, green and blue channels stacked: the sub-mix of the first two shows
+/// green, which is also what channel 1 alone shows and what the program of a
+/// mixer holding only those two channels shows. Two frames, since each stage
+/// reuses textures the frame before left written.
+#[test]
+fn sub_mixes_and_channel_sources_are_graded_like_the_program() {
+    use varda::mixer::ProgramKey;
+    const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
+    const GREEN: [f32; 4] = [0.0, 1.0, 0.0, 1.0];
+    const BLUE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
+    let Some(ctx) = headless_gpu() else {
+        return;
+    };
+
+    for mode in [TonemapMode::Bypass, TonemapMode::Aces] {
+        for lut in [false, true] {
+            let mut routed = solid_channels(&ctx, mode, &[RED, GREEN, BLUE]);
+            let mut reference = solid_channels(&ctx, mode, &[RED, GREEN]);
+            if lut {
+                for mixer in [&mut routed, &mut reference] {
+                    mixer.load_lut(&ctx.device, &ctx.queue, &invert_lut(), "invert".into());
+                }
+            }
+            let key = ProgramKey::sdr(mode);
+            for frame in 0..2 {
+                let label = format!("{mode:?}, lut {lut}, frame {frame}");
+                render_sources(&ctx, &mut routed, &[0, 1], 1, &[key]);
+                render_sources(&ctx, &mut reference, &[0, 1], 1, &[key]);
+                let expected = center_of(&ctx, reference.program_view(key));
+                let sub_mix = center_of(&ctx, routed.get_sub_mix_view(&[0, 1]).expect("sub-mix"));
+                assert_same_rgb(sub_mix, expected, &format!("sub-mix, {label}"));
+                if lut {
+                    assert!(sub_mix[1] < sub_mix[0], "inverted green, {label}");
+                } else {
+                    assert!(sub_mix[1] > 0.5 && sub_mix[2] < 0.2, "green, {label}");
+                }
+                // A Bypass show reads the channel itself.
+                if let Some(view) = routed.get_tonemapped_channel_view(1) {
+                    assert_same_rgb(
+                        center_of(&ctx, view),
+                        expected,
+                        &format!("channel, {label}"),
+                    );
+                } else {
+                    assert_eq!(mode, TonemapMode::Bypass, "{label}");
+                }
+            }
+        }
+    }
+}
+
+/// One output's own tonemap curve changes that output's program and nothing
+/// else: sub-mixes and channel sources stay on the mixer's curve.
+#[test]
+fn an_output_tonemap_override_leaves_other_sources_on_the_mixer_curve() {
+    use varda::mixer::ProgramKey;
+    let Some(ctx) = headless_gpu() else {
+        return;
+    };
+    let sources = |programs: &[ProgramKey]| {
+        let colors = [
+            [1.0, 0.0, 0.0, 1.0],
+            [1.0, 1.0, 1.0, 1.0],
+            [0.0, 0.0, 1.0, 1.0],
+        ];
+        let mut mixer = solid_channels(&ctx, TonemapMode::Aces, &colors);
+        for _ in 0..2 {
+            render_sources(&ctx, &mut mixer, &[0, 1], 1, programs);
+        }
+        (
+            center_of(&ctx, mixer.get_sub_mix_view(&[0, 1]).expect("sub-mix")),
+            center_of(&ctx, mixer.get_tonemapped_channel_view(1).expect("channel")),
+        )
+    };
+    let aces = ProgramKey::sdr(TonemapMode::Aces);
+    let (sub_mix, channel) = sources(&[aces]);
+    let (sub_mix_beside, channel_beside) = sources(&[aces, ProgramKey::sdr(TonemapMode::Reinhard)]);
+    assert_same_rgb(sub_mix_beside, sub_mix, "sub-mix");
+    assert_same_rgb(channel_beside, channel, "channel");
+}
+
 // ── Generator framing ────────────────────────────────────────────────
 
 /// `dull_skull` keeps its subject on screen for the whole animation.

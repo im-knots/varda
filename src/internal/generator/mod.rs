@@ -93,9 +93,15 @@ impl DeckSourceProvider for ShaderProvider {
         LibrarySection {
             entries: query
                 .shaders
-                .generators()
+                .library_listing(crate::isf::ShaderKind::Generator)
                 .into_iter()
-                .map(|s| LibraryEntry::new(s.name(), Shader::config_for(s)))
+                .map(|(_, s)| {
+                    let mut entry = LibraryEntry::new(s.name(), Shader::config_for(s));
+                    // The panel reads the group heading from `info`, which
+                    // stays out of the published state.
+                    entry.info = Some(s.info.clone());
+                    entry
+                })
                 .collect(),
             ..LibrarySection::default()
         }

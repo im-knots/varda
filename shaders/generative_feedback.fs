@@ -1,7 +1,7 @@
 /*{
     "DESCRIPTION": "Generative feedback - creates evolving patterns using persistent buffer",
     "CREDIT": "Varda VJ",
-    "CATEGORIES": ["Generator"],
+    "CATEGORIES": ["Generator", "Noise & Flow"],
     "INPUTS": [
         {
             "NAME": "decay",

@@ -22,6 +22,7 @@ use varda::usecases::ui::{UIActions, UIData};
 struct AccActions {
     // Simple booleans
     add_channel: bool,
+    add_deck: Option<String>,
     toggle_library_panel: bool,
     toggle_right_panel: bool,
     select_master: bool,
@@ -134,6 +135,9 @@ impl AccActions {
                 EngineCommand::AddStepSequencer { .. } => self.mod_add_step_seq = true,
                 EngineCommand::CreateSequence => self.sequence_create = true,
                 EngineCommand::AddChannel => self.add_channel = true,
+                EngineCommand::AddDeck { channel_uuid, .. } => {
+                    self.add_deck = Some(channel_uuid.clone());
+                }
                 EngineCommand::MidiLearnToggle => self.midi_learn_toggle = true,
                 EngineCommand::MidiLearnSelect { path } => {
                     self.midi_learn_select = Some(path.clone());
@@ -497,6 +501,132 @@ fn click_snap_b_sets_crossfader_action() {
 }
 
 // ── Toggle Library Panel ────────────────────────────────────────────
+
+/// Library generators as the engine publishes them, carrying shader details.
+fn with_shader_info(data: &mut UIData) {
+    use varda::engine::value::provider::ShaderInfo;
+    let mut types = (*data.sources).clone();
+    for t in &mut types {
+        if let Some(first) = t.library.entries.first().cloned()
+            && first.info.is_none()
+            && t.type_id == "Shader"
+        {
+            for i in 0..150 {
+                let mut extra = first.clone();
+                extra.label = format!("zz_filler_{i:03}");
+                t.library.entries.push(extra);
+            }
+        }
+        for entry in &mut t.library.entries {
+            entry.info = Some(std::sync::Arc::new(ShaderInfo {
+                group: "Basic".into(),
+                ..ShaderInfo::default()
+            }));
+        }
+    }
+    data.sources = std::sync::Arc::new(types);
+}
+
+/// Drags in small steps at 60 fps, the way a real pointer moves.
+fn slow_drag(harness: &mut Harness<'static, AccActions>, start: egui::Pos2, end: egui::Pos2) {
+    use egui::{Event, Modifiers, PointerButton};
+    harness.event(Event::PointerMoved(start));
+    harness.run_steps(10);
+    harness.event(Event::PointerButton {
+        pos: start,
+        button: PointerButton::Primary,
+        pressed: true,
+        modifiers: Modifiers::default(),
+    });
+    harness.step();
+    for i in 1..=60_u8 {
+        harness.event(Event::PointerMoved(
+            start + (end - start) * (f32::from(i) / 60.0),
+        ));
+        harness.step();
+    }
+    harness.event(Event::PointerButton {
+        pos: end,
+        button: PointerButton::Primary,
+        pressed: false,
+        modifiers: Modifiers::default(),
+    });
+    harness.step();
+    harness.step();
+}
+
+fn library_row(harness: &Harness<'static, AccActions>, label: &str) -> egui::Pos2 {
+    harness
+        .query_all_by_label_contains(label)
+        .min_by(|a, b| a.rect().left().total_cmp(&b.rect().left()))
+        .expect("library row")
+        .rect()
+        .center()
+}
+
+fn channel_drop_point(harness: &Harness<'static, AccActions>, ch_idx: usize) -> egui::Pos2 {
+    harness
+        .ctx
+        .memory(|m| {
+            m.data
+                .get_temp::<egui::Rect>(egui::Id::new("ch_drop_rect").with(ch_idx))
+        })
+        .expect("channel drop rect")
+        .center()
+}
+
+#[test]
+fn dragging_a_generator_onto_a_channel_adds_a_deck() {
+    let mut data = UIData::test_fixture();
+    data.library_panel_open = true;
+    with_shader_info(&mut data);
+    let channel_uuid = data.channels[0].uuid.clone();
+    let mut harness = make_harness_stepping(data, 1.0 / 60.0);
+    harness.get_by_label_contains("Generators").click();
+    harness.run();
+    *harness.state_mut() = AccActions::default();
+
+    let start = library_row(&harness, "test_generator_a");
+    let end = channel_drop_point(&harness, 0);
+    slow_drag(&mut harness, start, end);
+
+    assert_eq!(
+        harness.state().add_deck.as_deref(),
+        Some(channel_uuid.as_str())
+    );
+}
+
+#[test]
+fn dragging_after_a_click_still_adds_decks() {
+    let mut data = UIData::test_fixture();
+    data.library_panel_open = true;
+    with_shader_info(&mut data);
+    let channel_uuid = data.channels[1].uuid.clone();
+    let mut harness = make_harness_stepping(data, 1.0 / 60.0);
+    harness.get_by_label_contains("Generators").click();
+    harness.run();
+    let row = library_row(&harness, "test_generator_b");
+    harness.event(egui::Event::PointerMoved(row));
+    harness.run();
+    harness
+        .query_all_by_label_contains("test_generator_b")
+        .min_by(|a, b| a.rect().left().total_cmp(&b.rect().left()))
+        .unwrap()
+        .click();
+    harness.run_steps(30);
+    for name in ["test_generator_a", "test_generator_c"] {
+        *harness.state_mut() = AccActions::default();
+        let start = library_row(&harness, name);
+        let end = channel_drop_point(&harness, 1);
+        slow_drag(&mut harness, start, end);
+        harness.run_steps(30);
+        assert_eq!(
+            harness.state().add_deck.as_deref(),
+            Some(channel_uuid.as_str()),
+            "{name}"
+        );
+    }
+}
 
 #[test]
 fn click_close_library_sets_toggle() {

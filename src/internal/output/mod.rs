@@ -41,7 +41,8 @@ pub enum FramePath {
     /// The sink shows the finished texture in an OS window, from a thread of
     /// its own.
     Present,
-    /// The sink takes the finished texture on the GPU: Syphon, Spout.
+    /// The sink supplies or takes the finished texture on the GPU: Syphon,
+    /// Spout.
     Gpu,
     /// The sink converts the finished texture on the GPU and reads its own
     /// result back: NDI.
@@ -100,6 +101,16 @@ pub struct SinkFrame<'a> {
     pub request: PresentationRequest,
     pub resolved: &'a ResolvedPresentation,
     pub fps: u32,
+}
+
+/// Where an output's final pass draws this frame.
+pub enum FinishTarget {
+    /// The output's own texture.
+    Own,
+    /// A texture the sink owns and sends from.
+    Sink(wgpu::TextureView),
+    /// The sink can take no frame now, so the final pass is not drawn.
+    Skip,
 }
 
 /// What a provider reads to build or describe sinks.
@@ -291,6 +302,23 @@ pub trait OutputSinkInstance: 'static {
     /// need not.
     fn restart_on_resize(&self) -> bool {
         false
+    }
+
+    /// Whether [`Self::finish_target`] supplies the texture the final pass
+    /// draws, in [`Self::target_format`]. The output then keeps none of its own.
+    fn supplies_finish_target(&self) -> bool {
+        false
+    }
+
+    /// Where this frame's final pass draws. Asked once per frame, before the
+    /// pass is recorded. [`Self::publish`] follows once the frame is submitted.
+    fn finish_target(
+        &mut self,
+        _gpu: &GpuContext,
+        _services: &mut Services,
+        _size: (u32, u32),
+    ) -> FinishTarget {
+        FinishTarget::Own
     }
 
     /// Show the finished texture, for [`FramePath::Present`]. Called after

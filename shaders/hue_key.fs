@@ -2,7 +2,7 @@
     "DESCRIPTION": "Hue Key - keys out pixels matching a target hue range, with analog simulation",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Filter", "Color"],
+    "CATEGORIES": ["Filter", "Key & Mask"],
     "INPUTS": [
         {"NAME": "inputImage", "TYPE": "image"},
         {"NAME": "target_hue", "LABEL": "Target Hue", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0},

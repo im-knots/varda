@@ -2,7 +2,7 @@
     "DESCRIPTION": "Chromatic aberration / RGB shift effect",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Filter", "Color"],
+    "CATEGORIES": ["Filter", "Glitch"],
     "INPUTS": [
         {
             "NAME": "inputImage",

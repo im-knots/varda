@@ -2,7 +2,7 @@
     "DESCRIPTION": "Alien Grove - raymarched fractal forest at night: lacy umbel trees rising out of circular wells cut in the terrain, with smaller Menger crystal lattices and recursive fern-corals grown between them; RGB energy pulses run along circuit traces etched into the rock, which meander with it, ring the lip of every well, converge on webs centred under each trunk, climb the trunks and spars, and color their terminal auras beneath a cratered moon and log-periodic fractal halo",
     "CREDIT": "Varda VJ (tree placement after Inigo Quilez's SDF domain-repetition article, https://iquilezles.org/articles/sdfrepetition/; Menger sponge fold and ambient occlusion after Inigo Quilez; integer-free hashes after Dave Hoskins)",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative", "3D", "Fractal"],
+    "CATEGORIES": ["Generator", "Fractal", "3D"],
     "INPUTS": [
         {"NAME": "fly_speed", "TYPE": "float", "DEFAULT": 0.35, "MIN": 0.0, "MAX": 3.0, "LABEL": "Fly Speed"},
         {"NAME": "sway_speed", "TYPE": "float", "GROUP": "Motion", "DEFAULT": 0.3, "MIN": 0.0, "MAX": 2.0, "LABEL": "Camera Sway Speed"},

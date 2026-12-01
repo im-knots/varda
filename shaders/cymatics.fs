@@ -2,7 +2,7 @@
     "DESCRIPTION": "Cymatics - Chladni plate and Faraday wave vibration pattern generator",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative"],
+    "CATEGORIES": ["Generator", "Simulation"],
     "INPUTS": [
         {"NAME": "mode_n", "TYPE": "float", "DEFAULT": 3.0, "MIN": 1.0, "MAX": 12.0, "LABEL": "Mode N"},
         {"NAME": "mode_m", "TYPE": "float", "DEFAULT": 5.0, "MIN": 1.0, "MAX": 12.0, "LABEL": "Mode M"},

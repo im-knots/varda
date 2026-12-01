@@ -2,7 +2,7 @@
     "DESCRIPTION": "Graph Network — physics-driven floating nodes that connect by proximity",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative"],
+    "CATEGORIES": ["Generator", "Simulation"],
     "INPUTS": [
         {"NAME": "speed",          "TYPE": "float", "DEFAULT": 0.5,  "MIN": 0.0,  "MAX": 3.0,  "LABEL": "Speed"},
         {"NAME": "rotation",       "TYPE": "float", "GROUP": "Camera", "DEFAULT": 0.0,  "MIN": 0.0,  "MAX": 1.0,  "LABEL": "Rotation"},

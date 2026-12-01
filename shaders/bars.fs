@@ -2,7 +2,7 @@
     "DESCRIPTION": "Animated bars/stripes generator",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator"],
+    "CATEGORIES": ["Generator", "Basic"],
     "INPUTS": [
         {"NAME": "bar_count", "TYPE": "float", "DEFAULT": 8.0, "MIN": 1.0, "MAX": 64.0, "LABEL": "Bar Count"},
         {"NAME": "bar_width", "TYPE": "float", "DEFAULT": 0.5, "MIN": 0.01, "MAX": 1.0, "LABEL": "Bar Width"},

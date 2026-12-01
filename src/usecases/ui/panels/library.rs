@@ -6,8 +6,11 @@
 
 use super::super::{LibraryDrag, UIActions, UIData};
 use crate::engine::EngineCommand;
+use crate::engine::types::ShaderListing;
+use crate::engine::value::editor::LibrarySort;
 use crate::engine::value::provider::{
     ControlKind, LibraryCreate, LibraryEntry, LibraryGroup, LibraryNotice, ProviderTypeSnapshot,
+    ShaderInfo,
 };
 use crate::engine::value::source::SourceConfig;
 
@@ -17,6 +20,80 @@ pub(crate) const SOURCE_DND_KEY: &str = "__lib_dnd_source";
 
 /// egui memory key holding the search field's text.
 const SEARCH_QUERY_KEY: &str = "lib_search_query";
+
+/// egui memory key holding the shader shown in the details footer.
+const SELECTED_KEY: &str = "lib_selected_shader";
+
+/// The shader whose details the footer shows. UI-local, like the query.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum SelectedShader {
+    Generator(String),
+    Effect(String),
+}
+
+fn selected(ctx: &egui::Context) -> Option<SelectedShader> {
+    ctx.data(|d| d.get_temp(egui::Id::new(SELECTED_KEY)))
+}
+
+/// Selects `shader`, or closes the footer when it is already selected.
+fn toggle_selected(ctx: &egui::Context, shader: SelectedShader) {
+    let id = egui::Id::new(SELECTED_KEY);
+    ctx.data_mut(|d| {
+        if d.get_temp::<SelectedShader>(id).as_ref() == Some(&shader) {
+            d.remove::<SelectedShader>(id);
+        } else {
+            d.insert_temp(id, shader);
+        }
+    });
+    // The footer is laid out before the list, so show the change next frame.
+    ctx.request_repaint();
+}
+
+/// Adds click sensing to a drag source's row. A drag-only widget starts
+/// dragging on press, which swallows clicks; sensing both makes egui wait for
+/// movement before it starts the drag.
+///
+/// While the row is dragged its response belongs to the floating copy on the
+/// tooltip layer, and sensing clicks there would put a widget over the drop
+/// targets, so a dragged row gets none.
+fn row_clicks(ui: &egui::Ui, item_id: egui::Id, drag: &egui::Response) -> Option<egui::Response> {
+    (!ui.ctx().is_being_dragged(item_id)).then(|| drag.interact(egui::Sense::click()))
+}
+
+/// Toggles the selection on a single click. The second click of a
+/// double-click is skipped so a double-click leaves the shader selected.
+fn select_on_click(ui: &egui::Ui, clicks: Option<&egui::Response>, shader: SelectedShader) {
+    if let Some(clicks) = clicks
+        && clicks.clicked()
+        && !clicks.double_clicked()
+    {
+        toggle_selected(ui.ctx(), shader);
+    }
+}
+
+fn clear_selected(ctx: &egui::Context) {
+    ctx.data_mut(|d| d.remove::<SelectedShader>(egui::Id::new(SELECTED_KEY)));
+}
+
+/// The selected shader's details, if it is still in the library.
+fn selected_info<'a>(
+    data: &'a UIData,
+    shader: &SelectedShader,
+) -> Option<(&'a str, &'a ShaderInfo)> {
+    match shader {
+        SelectedShader::Effect(name) => data
+            .filters
+            .iter()
+            .find(|f| &f.name == name)
+            .map(|f| (f.name.as_str(), &*f.info)),
+        SelectedShader::Generator(name) => data
+            .sources
+            .iter()
+            .flat_map(|t| &t.library.entries)
+            .find(|e| &e.label == name)
+            .and_then(|e| e.info.as_deref().map(|i| (e.label.as_str(), i))),
+    }
+}
 
 /// The library search query, applied to every section.
 ///
@@ -53,11 +130,25 @@ impl LibrarySearch {
         }
     }
 
-    /// A source entry matches on its label, detail line or group heading.
+    /// A source entry matches on its label, detail line, group heading or,
+    /// for a shader, its header details.
     fn matches_entry(&self, entry: &LibraryEntry) -> bool {
         self.matches(&entry.label)
             || entry.detail.as_deref().is_some_and(|d| self.matches(d))
             || entry.group.as_deref().is_some_and(|g| self.matches(g))
+            || entry.info.as_deref().is_some_and(|i| self.matches_info(i))
+    }
+
+    /// A shader matches on its group, tags, description and credit.
+    fn matches_info(&self, info: &ShaderInfo) -> bool {
+        self.matches(&info.group)
+            || info.tags.iter().any(|t| self.matches(t))
+            || info.description.as_deref().is_some_and(|d| self.matches(d))
+            || info.credit.as_deref().is_some_and(|c| self.matches(c))
+    }
+
+    fn matches_listing(&self, listing: &ShaderListing) -> bool {
+        self.matches(&listing.name) || self.matches_info(&listing.info)
     }
 
     fn match_count(&self, ty: &ProviderTypeSnapshot) -> usize {
@@ -91,17 +182,30 @@ fn has_any_match(data: &UIData, search: &LibrarySearch) -> bool {
         .iter()
         .filter(|t| t.listed)
         .any(|t| search.match_count(t) > 0)
-        || data.filters.iter().any(|(name, _)| search.matches(name))
+        || data.filters.iter().any(|f| search.matches_listing(f))
         || data.deck_presets.iter().any(|n| search.matches(n))
         || data.channel_presets.iter().any(|n| search.matches(n))
 }
 
 /// The search field with its clear button. Returns the query.
-fn search_bar(ui: &mut egui::Ui) -> String {
+fn search_bar(ui: &mut egui::Ui, sort: LibrarySort, actions: &mut UIActions) -> String {
     let id = egui::Id::new(SEARCH_QUERY_KEY);
     let mut query: String = ui.data(|d| d.get_temp(id)).unwrap_or_default();
     ui.horizontal(|ui| {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let alphabetical = sort == LibrarySort::Alphabetical;
+            let hover = if alphabetical {
+                "Sorted A-Z. Click to sort by group"
+            } else {
+                "Sorted by group. Click to sort A-Z"
+            };
+            if ui
+                .selectable_label(alphabetical, "A-Z")
+                .on_hover_text(hover)
+                .clicked()
+            {
+                actions.session.toggle_library_sort = true;
+            }
             if !query.is_empty() && ui.small_button("✕").on_hover_text("Clear search").clicked() {
                 query.clear();
             }
@@ -136,6 +240,11 @@ fn entry_row(
     actions: &mut UIActions,
 ) {
     let item_id = egui::Id::new(("lib_source", source_type, idx));
+    let shader = entry
+        .info
+        .is_some()
+        .then(|| SelectedShader::Generator(entry.label.clone()));
+    let is_selected = shader.is_some() && selected(ui.ctx()) == shader;
     let mut remove = false;
     let mut double_clicked = false;
     ui.horizontal(|ui| {
@@ -158,14 +267,22 @@ fn entry_row(
                             ui.label(egui::RichText::new("●").color(color));
                         }
                         let mut text = egui::RichText::new(format!("  {}", entry.label)).size(12.0);
+                        if is_selected {
+                            text = text.strong();
+                        }
                         if entry.highlight {
                             // Varda's own windows are highlighted so feedback loops are deliberate.
                             text = text.color(egui::Color32::from_rgb(200, 170, 240));
                         }
-                        ui.add(egui::Label::new(text).truncate())
+                        ui.add(egui::Label::new(text).truncate().selectable(false))
                     })
                     .response;
-                double_clicked = response.double_clicked();
+                if let Some(shader) = shader.clone() {
+                    let clicks = row_clicks(ui, item_id, &response);
+                    select_on_click(ui, clicks.as_ref(), shader);
+                    double_clicked = clicks.is_some_and(|c| c.double_clicked());
+                }
+                double_clicked |= response.double_clicked();
                 let hover = entry.hover.clone().unwrap_or_else(|| {
                     "Drag to a channel to create a deck, or double-click to add to the first channel"
                         .to_string()
@@ -396,12 +513,17 @@ fn source_section(
     actions: &mut UIActions,
 ) {
     let section = &ty.library;
-    let entries: Vec<(usize, &LibraryEntry)> = section
+    let sort = data.library_sort;
+    let mut entries: Vec<(usize, &LibraryEntry)> = section
         .entries
         .iter()
         .enumerate()
         .filter(|(_, e)| search.matches_entry(e))
         .collect();
+    // Only shaders change order; other providers keep the order they chose.
+    if sort == LibrarySort::Alphabetical && entries.iter().any(|(_, e)| e.info.is_some()) {
+        entries.sort_by(|(_, a), (_, b)| by_name(&a.label, &b.label));
+    }
     if search.is_active() && entries.is_empty() {
         return;
     }
@@ -423,7 +545,7 @@ fn source_section(
             // the order the provider listed them.
             let mut groups: Vec<Option<&str>> = Vec::new();
             for (_, entry) in &entries {
-                let group = entry.group.as_deref();
+                let group = entry_group(entry, sort);
                 if !groups.contains(&group) {
                     groups.push(group);
                 }
@@ -435,13 +557,37 @@ fn source_section(
                     ui.label(egui::RichText::new(heading).small().weak());
                 }
                 for (idx, entry) in &entries {
-                    if entry.group.as_deref() == group {
+                    if entry_group(entry, sort) == group {
                         entry_row(ui, &ty.type_id, *idx, entry, data, actions);
                     }
                 }
             }
         });
     ui.add_space(4.0);
+}
+
+/// The sub-heading an entry is listed under: its own group, or a shader's
+/// library group when sorting by group.
+fn entry_group(entry: &LibraryEntry, sort: LibrarySort) -> Option<&str> {
+    let shader_group = || {
+        entry
+            .info
+            .as_deref()
+            .filter(|_| sort == LibrarySort::Groups)
+            .map(|i| i.group.as_str())
+    };
+    entry
+        .group
+        .as_deref()
+        .or_else(shader_group)
+        .filter(|g| !g.is_empty())
+}
+
+/// Orders names ignoring case, without allocating.
+fn by_name(a: &str, b: &str) -> std::cmp::Ordering {
+    a.chars()
+        .flat_map(char::to_lowercase)
+        .cmp(b.chars().flat_map(char::to_lowercase))
 }
 
 /// One top-level item in the library panel.
@@ -476,34 +622,114 @@ fn library_layout(sources: &[ProviderTypeSnapshot]) -> Vec<LibraryItem<'_>> {
     items
 }
 
-/// The effects section: every filter shader, alphabetically.
+/// The effects section: every filter shader under its group heading, in
+/// library order.
 fn effects_section(ui: &mut egui::Ui, search: &LibrarySearch, data: &UIData) {
-    let filters: Vec<&(String, usize)> = data
+    let grouped = data.library_sort == LibrarySort::Groups;
+    let mut filters: Vec<&ShaderListing> = data
         .filters
         .iter()
-        .filter(|(name, _)| search.matches(name))
+        .filter(|f| search.matches_listing(f))
         .collect();
+    if !grouped {
+        filters.sort_by(|a, b| by_name(&a.name, &b.name));
+    }
     if search.is_active() && filters.is_empty() {
         return;
     }
+    let selection = selected(ui.ctx());
     let fx_header = egui::RichText::new(format!("🔮 Effects ({})", filters.len())).strong();
     search.header(fx_header, "lib_effects").show(ui, |ui| {
-        for (name, filter_idx) in filters {
-            let item_id = egui::Id::new(("lib_fx", *filter_idx));
-            ui.dnd_drag_source(item_id, LibraryDrag::Effect(*filter_idx), |ui| {
-                ui.label(egui::RichText::new(format!("  ◇ {name}")).size(12.0));
-            });
+        let mut heading: Option<&str> = None;
+        for listing in filters {
+            let group = listing.info.group.as_str();
+            if grouped && heading != Some(group) {
+                heading = Some(group);
+                if !group.is_empty() {
+                    ui.add_space(2.0);
+                    ui.label(egui::RichText::new(group).small().weak());
+                }
+            }
+            let shader = SelectedShader::Effect(listing.name.clone());
+            let mut text = egui::RichText::new(format!("  ◇ {}", listing.name)).size(12.0);
+            if selection.as_ref() == Some(&shader) {
+                text = text.strong();
+            }
+            let item_id = egui::Id::new(("lib_fx", listing.index));
+            let response = ui
+                .dnd_drag_source(item_id, LibraryDrag::Effect(listing.index), |ui| {
+                    ui.add(egui::Label::new(text).selectable(false));
+                })
+                .response;
+            select_on_click(ui, row_clicks(ui, item_id, &response).as_ref(), shader);
             // Store the effect filter index for the deferred drop handler.
             if ui.ctx().is_being_dragged(item_id) {
                 ui.ctx().memory_mut(|mem| {
                     mem.data
-                        .insert_temp(egui::Id::new("__lib_dnd_fx_idx"), *filter_idx);
+                        .insert_temp(egui::Id::new("__lib_dnd_fx_idx"), listing.index);
                 });
             }
         }
     });
     ui.add_space(4.0);
 }
+
+/// The selected shader's details, pinned under the list. Closes itself when
+/// the shader leaves the library.
+fn details_footer(ui: &mut egui::Ui, data: &UIData) {
+    let Some(shader) = selected(ui.ctx()) else {
+        return;
+    };
+    let Some((name, info)) = selected_info(data, &shader) else {
+        clear_selected(ui.ctx());
+        return;
+    };
+    ui.vertical(|ui| {
+        ui.horizontal(|ui| {
+            ui.label(egui::RichText::new(name).strong());
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui
+                    .small_button("✕")
+                    .on_hover_text("Close details")
+                    .clicked()
+                {
+                    clear_selected(ui.ctx());
+                }
+            });
+        });
+        egui::ScrollArea::vertical()
+            .id_salt("lib_details")
+            .max_height(DETAILS_MAX_HEIGHT)
+            .show(ui, |ui| {
+                if let Some(description) = &info.description {
+                    ui.label(egui::RichText::new(description).size(11.0));
+                }
+                let line = |ui: &mut egui::Ui, label: &str, value: &str| {
+                    ui.label(
+                        egui::RichText::new(format!("{label}: {value}"))
+                            .size(10.0)
+                            .weak(),
+                    );
+                };
+                if let Some(credit) = &info.credit {
+                    line(ui, "By", credit);
+                }
+                if let Some(version) = &info.version {
+                    line(ui, "Version", version);
+                }
+                if !info.group.is_empty() {
+                    line(ui, "Group", &info.group);
+                }
+                if !info.tags.is_empty() {
+                    line(ui, "Tags", &info.tags.join(", "));
+                }
+            });
+    });
+}
+
+/// Tallest the details footer grows before it scrolls, so a long credit
+/// never pushes the list off screen.
+const DETAILS_MAX_HEIGHT: f32 = 140.0;
 
 /// A group's header, holding each member type's section. Skipped while
 /// searching when no member matches.
@@ -630,9 +856,20 @@ pub(super) fn render_library_panel(ui: &mut egui::Ui, data: &UIData, actions: &m
             }
         });
     });
-    let search = LibrarySearch::new(&search_bar(ui));
+    let search = LibrarySearch::new(&search_bar(ui, data.library_sort, actions));
     ui.separator();
 
+    // The footer panel reserves its height first, so the list fills the rest.
+    if selected(ui.ctx()).is_some() {
+        egui::Panel::bottom("library_details")
+            .resizable(false)
+            .frame(egui::Frame::NONE.inner_margin(egui::Margin::symmetric(0, 4)))
+            .show(ui, |ui| details_footer(ui, data));
+    }
+    library_list(ui, &search, data, actions);
+}
+
+fn library_list(ui: &mut egui::Ui, search: &LibrarySearch, data: &UIData, actions: &mut UIActions) {
     egui::ScrollArea::vertical()
         .scroll_source(egui::scroll_area::ScrollSource {
             scroll_bar: true,
@@ -640,21 +877,21 @@ pub(super) fn render_library_panel(ui: &mut egui::Ui, data: &UIData, actions: &m
             mouse_wheel: true,
         })
         .show(ui, |ui| {
-            if search.is_active() && !has_any_match(data, &search) {
+            if search.is_active() && !has_any_match(data, search) {
                 ui.label(egui::RichText::new("No matches").weak());
                 return;
             }
             for item in library_layout(&data.sources) {
                 match item {
-                    LibraryItem::Source(ty) => source_section(ui, ty, &search, data, actions),
-                    LibraryItem::Effects => effects_section(ui, &search, data),
+                    LibraryItem::Source(ty) => source_section(ui, ty, search, data, actions),
+                    LibraryItem::Effects => effects_section(ui, search, data),
                     LibraryItem::Group(group, members) => {
-                        group_section(ui, group, &members, &search, data, actions);
+                        group_section(ui, group, &members, search, data, actions);
                     }
                 }
             }
-            deck_presets_section(ui, &search, data, actions);
-            channel_presets_section(ui, &search, data, actions);
+            deck_presets_section(ui, search, data, actions);
+            channel_presets_section(ui, search, data, actions);
         });
 }
 
@@ -854,6 +1091,216 @@ mod tests {
         assert!(harness.query_by_label("No matches").is_none());
     }
 
+    fn listing(name: &str, index: usize, group: &str, credit: &str) -> ShaderListing {
+        ShaderListing {
+            name: name.into(),
+            index,
+            info: std::sync::Arc::new(ShaderInfo {
+                description: Some(format!("{name} does a thing")),
+                credit: Some(credit.into()),
+                version: None,
+                group: group.into(),
+                tags: vec!["3D".into()],
+            }),
+        }
+    }
+
+    fn grouped_fixture() -> UIData {
+        let mut data = search_fixture();
+        data.filters = std::sync::Arc::new(vec![
+            listing("curves", 0, "Color", "Varda VJ"),
+            listing("chroma_key", 1, "Key & Mask", "Varda VJ"),
+            listing("biomine_fx", 2, "Stylize", "ported from Shane"),
+        ]);
+        data
+    }
+
+    /// Effects sit under their group heading, and a group name finds them.
+    #[test]
+    fn effects_list_under_group_headings() {
+        let mut harness = search_harness(grouped_fixture());
+        type_query(&mut harness, "key & m");
+        assert!(harness.query_by_label("Key & Mask").is_some());
+        assert!(harness.query_by_label_contains("chroma_key").is_some());
+        assert!(harness.query_by_label("Color").is_none());
+        assert!(harness.query_by_label_contains("curves").is_none());
+    }
+
+    /// Generator rows take their sub-heading from the shader's info.
+    #[test]
+    fn generators_list_under_their_group() {
+        let mut data = grouped_fixture();
+        let mut sources = (*data.sources).clone();
+        let entry = sources
+            .iter_mut()
+            .flat_map(|t| t.library.entries.iter_mut())
+            .find(|e| e.label == "test_generator_b")
+            .expect("fixture generator");
+        entry.info = Some(listing("test_generator_b", 0, "Fractal", "Varda VJ").info);
+        data.sources = std::sync::Arc::new(sources);
+        assert_eq!(
+            entry_group(
+                data.sources
+                    .iter()
+                    .flat_map(|t| &t.library.entries)
+                    .find(|e| e.label == "test_generator_b")
+                    .unwrap(),
+                LibrarySort::Groups
+            ),
+            Some("Fractal")
+        );
+        let mut harness = search_harness(data);
+        type_query(&mut harness, "fractal");
+        assert!(harness.query_by_label("Fractal").is_some());
+        assert!(
+            harness
+                .query_by_label_contains("test_generator_b")
+                .is_some()
+        );
+        assert!(
+            harness
+                .query_by_label_contains("test_generator_a")
+                .is_none()
+        );
+    }
+
+    /// Sorted A-Z, effects list by name with no group headings.
+    #[test]
+    fn alphabetical_sort_drops_group_headings() {
+        let mut data = grouped_fixture();
+        data.library_sort = LibrarySort::Alphabetical;
+        let mut harness = search_harness(data);
+        harness.run();
+        harness.get_by_label_contains("Effects (").click();
+        harness.run();
+        assert!(harness.query_by_label("Color").is_none());
+        assert!(harness.query_by_label("Key & Mask").is_none());
+        let y = |name: &str| harness.get_by_label_contains(name).rect().top();
+        assert!(y("◇ biomine_fx") < y("◇ chroma_key"));
+        assert!(y("◇ chroma_key") < y("◇ curves"));
+    }
+
+    /// A generator keeps no shader heading when sorted A-Z.
+    #[test]
+    fn alphabetical_sort_ignores_shader_groups() {
+        let mut entry = LibraryEntry::new("x", SourceConfig::new("Shader"));
+        entry.info = Some(listing("x", 0, "Fractal", "").info);
+        assert_eq!(entry_group(&entry, LibrarySort::Groups), Some("Fractal"));
+        assert_eq!(entry_group(&entry, LibrarySort::Alphabetical), None);
+        entry.group = Some("Devices".into());
+        assert_eq!(
+            entry_group(&entry, LibrarySort::Alphabetical),
+            Some("Devices")
+        );
+    }
+
+    #[test]
+    fn names_order_ignoring_case() {
+        assert_eq!(by_name("apple", "Banana"), std::cmp::Ordering::Less);
+        assert_eq!(by_name("Zed", "alpha"), std::cmp::Ordering::Greater);
+        assert_eq!(by_name("Same", "same"), std::cmp::Ordering::Equal);
+    }
+
+    /// The A-Z button beside the search field asks to switch the order.
+    #[test]
+    fn sort_button_requests_the_other_order() {
+        let data = grouped_fixture();
+        let mut harness = egui_kittest::Harness::new_ui_state(
+            move |ui, toggled: &mut bool| {
+                let mut actions = UIActions::new();
+                render_library_panel(ui, &data, &mut actions);
+                *toggled |= actions.session.toggle_library_sort;
+            },
+            false,
+        );
+        harness.run();
+        assert!(!*harness.state());
+        harness.get_by_label("A-Z").click();
+        harness.run();
+        assert!(*harness.state());
+    }
+
+    #[test]
+    fn search_matches_credit_tags_and_description() {
+        let mut harness = search_harness(grouped_fixture());
+        type_query(&mut harness, "shane");
+        assert!(harness.query_by_label_contains("biomine_fx").is_some());
+        assert!(harness.query_by_label_contains("curves").is_none());
+
+        let mut harness = search_harness(grouped_fixture());
+        type_query(&mut harness, "does a thing");
+        assert!(harness.query_by_label_contains("curves").is_some());
+    }
+
+    /// A click opens the details footer; a second click on the same shader
+    /// closes it.
+    #[test]
+    fn clicking_a_shader_toggles_its_details() {
+        let mut harness = search_harness(grouped_fixture());
+        type_query(&mut harness, "curves");
+        harness.get_by_label_contains("◇ curves").click();
+        harness.run();
+        assert!(harness.query_by_label("curves does a thing").is_some());
+        assert!(harness.query_by_label("By: Varda VJ").is_some());
+        assert!(harness.query_by_label("Group: Color").is_some());
+        assert!(harness.query_by_label("Tags: 3D").is_some());
+        assert!(harness.query_by_label_contains("Version").is_none());
+
+        harness.get_by_label_contains("◇ curves").click();
+        harness.run();
+        assert!(harness.query_by_label("curves does a thing").is_none());
+    }
+
+    #[test]
+    fn details_close_button_closes_the_footer() {
+        let mut harness = search_harness(grouped_fixture());
+        harness.run();
+        harness.get_by_label_contains("Effects (").click();
+        harness.run();
+        harness.get_by_label_contains("◇ curves").click();
+        harness.run();
+        assert!(harness.query_by_label("curves does a thing").is_some());
+        harness.get_by_label("✕").click();
+        harness.run();
+        assert!(harness.query_by_label("curves does a thing").is_none());
+    }
+
+    /// Rows sense clicks for the details footer, and dragging one still
+    /// picks up the effect.
+    #[test]
+    fn dragging_a_row_still_carries_the_effect() {
+        let mut harness = search_harness(grouped_fixture());
+        harness.run();
+        harness.get_by_label_contains("Effects (").click();
+        harness.run();
+        let start = harness.get_by_label_contains("◇ curves").rect().center();
+        harness.event(egui::Event::PointerMoved(start));
+        harness.event(egui::Event::PointerButton {
+            pos: start,
+            button: egui::PointerButton::Primary,
+            pressed: true,
+            modifiers: egui::Modifiers::default(),
+        });
+        harness.run();
+        for dy in [10.0, 20.0, 30.0, 40.0] {
+            harness.event(egui::Event::PointerMoved(start + egui::vec2(0.0, dy)));
+            harness.run();
+        }
+        let payload = egui::DragAndDrop::payload::<LibraryDrag>(&harness.ctx);
+        assert!(matches!(payload.as_deref(), Some(LibraryDrag::Effect(0))));
+        assert!(selected(&harness.ctx).is_none());
+    }
+
+    /// A selection whose shader left the library resolves to nothing, which
+    /// closes the footer.
+    #[test]
+    fn selection_of_a_removed_shader_finds_nothing() {
+        let data = grouped_fixture();
+        assert!(selected_info(&data, &SelectedShader::Effect("curves".into())).is_some());
+        assert!(selected_info(&data, &SelectedShader::Effect("gone".into())).is_none());
+        assert!(selected_info(&data, &SelectedShader::Generator("curves".into())).is_none());
+    }
+
     #[test]
     fn render_library_panel_smoke() {
         let data = UIData::test_fixture();
@@ -867,7 +1314,7 @@ mod tests {
     fn render_library_panel_smoke_empty() {
         let mut data = UIData::test_fixture();
         data.sources = std::sync::Arc::default();
-        data.filters.clear();
+        data.filters = std::sync::Arc::default();
         let mut actions = UIActions::new();
         let _harness = egui_kittest::Harness::new_ui(|ui| {
             render_library_panel(ui, &data, &mut actions);

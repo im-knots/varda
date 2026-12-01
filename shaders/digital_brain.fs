@@ -1,7 +1,7 @@
 /*{
     "DESCRIPTION": "Digital Brain - glowing voronoi-noise plasma that reads as a drifting field of electric circuits/neurons, with pulsing 'moving electrons' on higher octaves",
     "CREDIT": "Varda VJ (ported from 'Digital Brain' by srtuss, 2013)",
-    "CATEGORIES": ["Generator", "Generative"],
+    "CATEGORIES": ["Generator", "Noise & Flow"],
     "INPUTS": [
         {"NAME": "speed", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 3.0, "LABEL": "Speed"},
         {"NAME": "zoom", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.3, "MAX": 3.0, "LABEL": "Zoom"},

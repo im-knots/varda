@@ -2,7 +2,7 @@
     "DESCRIPTION": "Character Cycle - cycles through glyphs from a selected script",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator"],
+    "CATEGORIES": ["Generator", "Pattern"],
     "INPUTS": [
         {"NAME": "char_set", "LABEL": "Script", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 14.0},
         {"NAME": "speed", "LABEL": "Speed", "TYPE": "float", "DEFAULT": 2.0, "MIN": 0.1, "MAX": 30.0},
