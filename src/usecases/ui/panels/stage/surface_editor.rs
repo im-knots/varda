@@ -406,8 +406,7 @@ pub(crate) fn render_surface_editor(ui: &mut egui::Ui, data: &UIData, actions: &
                             let selected: Vec<String> = surface
                                 .source
                                 .channel_uuids()
-                                .map(<[String]>::to_vec)
-                                .unwrap_or_default();
+                                .map_or_default(<[String]>::to_vec);
                             for ch in &data.channels {
                                 let mut checked = selected.contains(&ch.uuid);
                                 if ui.checkbox(&mut checked, &ch.name).changed() {

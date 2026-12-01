@@ -586,8 +586,7 @@ impl VardaApp {
             .input
             .midi_devices
             .as_ref()
-            .map(|m| m.devices.values().map(|d| (d.id, d.name.clone())).collect())
-            .unwrap_or_default();
+            .map_or_default(|m| m.devices.values().map(|d| (d.id, d.name.clone())).collect());
 
         let warnings = self.input.timecode.apply_config(
             config,

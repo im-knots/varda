@@ -449,9 +449,7 @@ impl FaceDetectAnalyzer {
                     ));
                 }
                 // Extra landmarks beyond the previous count are appended unsmoothed.
-                for k in count..det.landmarks.len() {
-                    landmarks.push(det.landmarks[k]);
-                }
+                landmarks.extend_from_slice(&det.landmarks[count..]);
                 smoothed.push(FaceDetection { bbox, landmarks });
             } else {
                 smoothed.push(det.clone());
@@ -855,7 +853,13 @@ impl Analyzer for FaceDetectAnalyzer {
             self.max_detections
         );
 
-        let session = ort::session::Session::builder()
+        // Each session holds its own reference to the environment.
+        let env = ort::init()
+            .with_name("varda")
+            .build()
+            .map_err(|e| anyhow::anyhow!("ort environment: {e}"))?;
+
+        let session = ort::session::Session::builder(&env)
             .map_err(|e| anyhow::anyhow!("ort session builder: {e}"))?
             .with_intra_threads(1)
             .map_err(|e| anyhow::anyhow!("ort intra_threads: {e}"))?
@@ -881,7 +885,7 @@ impl Analyzer for FaceDetectAnalyzer {
             .map_or_else(Self::find_mesh_model_path, std::borrow::ToOwned::to_owned);
 
         match (|| -> Result<ort::session::Session, anyhow::Error> {
-            let s = ort::session::Session::builder()
+            let s = ort::session::Session::builder(&env)
                 .map_err(|e| anyhow::anyhow!("mesh builder: {e}"))?
                 .with_intra_threads(1)
                 .map_err(|e| anyhow::anyhow!("mesh intra_threads: {e}"))?

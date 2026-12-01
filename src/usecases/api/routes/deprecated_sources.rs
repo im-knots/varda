@@ -836,15 +836,14 @@ fn entry_names(state: &SharedState, source_type: &str) -> axum::response::Respon
                 .sources
                 .iter()
                 .find(|t| t.type_id == source_type)
-                .map(|t| {
+                .map_or_default(|t| {
                     t.library
                         .entries
                         .iter()
                         .enumerate()
                         .map(|(id, e)| serde_json::json!({ "name": e.label, "id": id, "config": e.config }))
                         .collect()
-                })
-                .unwrap_or_default();
+                });
             Json(names).into_response()
         }
         Err((status, msg)) => (status, msg).into_response(),

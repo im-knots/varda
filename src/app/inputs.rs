@@ -251,8 +251,7 @@ impl VardaApp {
             .input
             .osc_receiver
             .as_ref()
-            .map(|osc| std::iter::from_fn(|| osc.try_recv()).collect())
-            .unwrap_or_default();
+            .map_or_default(|osc| std::iter::from_fn(|| osc.try_recv()).collect());
         for input in osc_inputs {
             match input {
                 crate::osc::OscInput::Param { ref path, value } => {

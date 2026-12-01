@@ -522,27 +522,25 @@ impl AudioManager {
     /// Scans capture devices and caches the default.
     pub fn scan_devices(&mut self) {
         let host = cpal::default_host();
-        self.devices = capture_devices(&host)
-            .map(|devs| {
-                devs.iter()
-                    .enumerate()
-                    .map(|(i, d)| {
-                        let name = d.device.description().map_or_else(
-                            |_| format!("Audio Input {i}"),
-                            |desc| desc.name().to_string(),
-                        );
-                        AudioDeviceInfo {
-                            id: i as AudioSourceId,
-                            name: if d.loopback {
-                                loopback_name(&name)
-                            } else {
-                                name
-                            },
-                        }
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
+        self.devices = capture_devices(&host).map_or_default(|devs| {
+            devs.iter()
+                .enumerate()
+                .map(|(i, d)| {
+                    let name = d.device.description().map_or_else(
+                        |_| format!("Audio Input {i}"),
+                        |desc| desc.name().to_string(),
+                    );
+                    AudioDeviceInfo {
+                        id: i as AudioSourceId,
+                        name: if d.loopback {
+                            loopback_name(&name)
+                        } else {
+                            name
+                        },
+                    }
+                })
+                .collect()
+        });
         // Match the OS default by name, so the user's mic/interface wins over a
         // silent BlackHole loopback that enumerates first. Done here, off the
         // per-frame path.

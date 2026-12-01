@@ -116,8 +116,7 @@ impl<M: ShareReceiver> DeckSourceProvider for ShareProvider<M> {
             entries: query
                 .services
                 .get::<M>()
-                .map(M::server_names)
-                .unwrap_or_default()
+                .map_or_default(M::server_names)
                 .into_iter()
                 .map(|name| LibraryEntry::new(name.clone(), self.config_for(&name)))
                 .collect(),

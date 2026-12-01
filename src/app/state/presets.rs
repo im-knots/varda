@@ -184,14 +184,13 @@ impl VardaApp {
         let effect_uuids: Vec<String> = mixer
             .channel(channel_idx)
             .and_then(|ch| ch.decks.get(deck_idx))
-            .map(|slot| {
+            .map_or_default(|slot| {
                 slot.deck
                     .effects
                     .iter()
                     .map(|e| e.uuid().to_owned())
                     .collect()
-            })
-            .unwrap_or_default();
+            });
         let prefix = crate::engine::value::param::deck_prefix(deck_uuid);
         preset_config.modulation =
             extract_modulation_recipes(mixer.modulation(), Some(&prefix), &effect_uuids);
@@ -341,8 +340,7 @@ impl VardaApp {
         let deck_uuid = mixer
             .channel(ch_idx)
             .and_then(|ch| ch.decks.get(dk_idx))
-            .map(|slot| slot.deck.uuid().to_string())
-            .unwrap_or_default();
+            .map_or_default(|slot| slot.deck.uuid().to_string());
         if !config.modulation.is_empty() {
             let new_prefix = crate::engine::value::param::deck_prefix(&deck_uuid);
             apply_modulation_recipes(&config.modulation, &new_prefix, mixer.modulation_mut());

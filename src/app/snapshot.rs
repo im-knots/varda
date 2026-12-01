@@ -368,23 +368,18 @@ pub(crate) fn build_registry_snapshot(app: &VardaApp) -> RegistrySnapshot {
 
 /// Build a `MidiSnapshot` from the current `VardaApp` state.
 pub(crate) fn build_midi_snapshot(app: &VardaApp) -> MidiSnapshot {
-    let devices = app
-        .input
-        .midi_devices
-        .as_ref()
-        .map(|mgr| {
-            mgr.device_list()
-                .iter()
-                .map(|d| MidiDeviceSnapshot {
-                    id: d.id,
-                    name: d.name.clone(),
-                    enabled: d.enabled,
-                    has_output: d.has_output,
-                    profile: d.profile_name().to_string(),
-                })
-                .collect()
-        })
-        .unwrap_or_default();
+    let devices = app.input.midi_devices.as_ref().map_or_default(|mgr| {
+        mgr.device_list()
+            .iter()
+            .map(|d| MidiDeviceSnapshot {
+                id: d.id,
+                name: d.name.clone(),
+                enabled: d.enabled,
+                has_output: d.has_output,
+                profile: d.profile_name().to_string(),
+            })
+            .collect()
+    });
 
     let mappings = {
         let sorted = app.input.midi_mappings.sorted_mappings();
@@ -794,8 +789,7 @@ pub(crate) fn build_output_snapshot(app: &VardaApp) -> OutputSnapshot {
             .sources
             .services
             .get::<crate::output::window::Monitors>()
-            .map(|m| m.list.as_slice())
-            .unwrap_or_default()
+            .map_or_default(|m| m.list.as_slice())
             .iter()
             .enumerate()
             .map(|(i, (name, handle))| {

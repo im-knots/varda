@@ -146,8 +146,7 @@ impl VardaApp {
             self.mixer
                 .arrangement()
                 .and_then(|arrangement| arrangement.lane(deck_uuid))
-                .map(|lane| lane.regions.clone())
-                .unwrap_or_default()
+                .map_or_default(|lane| lane.regions.clone())
         } else {
             Vec::new()
         };
@@ -226,14 +225,13 @@ impl VardaApp {
             .mixer
             .channel(channel_idx)
             .and_then(|ch| ch.decks.get(deck_idx))
-            .map(|slot| {
+            .map_or_default(|slot| {
                 slot.deck
                     .effects
                     .iter()
                     .map(|e| e.uuid().to_owned())
                     .collect()
-            })
-            .unwrap_or_default();
+            });
         extract_modulation_recipes(
             self.mixer.modulation(),
             Some(&crate::engine::value::param::deck_prefix(deck_uuid)),

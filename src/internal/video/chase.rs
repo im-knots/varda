@@ -74,7 +74,7 @@ impl ChaseInbox {
     }
 
     pub fn take(&self, extra_discontinuity: bool) -> ChaseTransport {
-        let sample = self.sample.lock().map(|g| *g).unwrap_or_default();
+        let sample = self.sample.lock().map_or_default(|g| *g);
         let discontinuity = self
             .discontinuity
             .swap(false, std::sync::atomic::Ordering::AcqRel)
