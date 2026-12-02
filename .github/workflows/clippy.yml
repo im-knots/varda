@@ -35,6 +35,7 @@ jobs:
           # libpipewire-0.3-dev backs the default-on `screen-capture` feature:
           # libspa-sys resolves libpipewire-0.3 through pkg-config at build time,
           # so its absence fails the build outright.
+          ./scripts/ci/harden-apt.sh
           sudo add-apt-repository -y universe
           sudo apt-get update
           sudo apt-get install -y \
@@ -137,6 +138,10 @@ jobs:
         shell: pwsh
         run: |
           echo "LIBCLANG_PATH=C:\Program Files\LLVM\lib" >> $env:GITHUB_ENV
+          # bindgen parses the MSVC STL with choco's libclang, which can trail the
+          # Clang version the runner's STL demands (STL1000 in mozangle's build).
+          # Bindings only need the declarations, so skip the STL's version check.
+          echo "BINDGEN_EXTRA_CLANG_ARGS=-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH" >> $env:GITHUB_ENV
           echo "PKG_CONFIG_PATH=C:\vcpkg\installed\x64-windows\lib\pkgconfig" >> $env:GITHUB_ENV
 
       - name: Cache cargo build

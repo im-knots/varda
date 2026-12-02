@@ -32,6 +32,7 @@ jobs:
       - uses: actions/checkout@v5
       - name: Install validators
         run: |
+          ./scripts/ci/harden-apt.sh
           sudo apt-get update -qq
           sudo apt-get install -y -qq desktop-file-utils appstream python3-yaml >/dev/null
       - name: Validate
@@ -275,6 +276,10 @@ jobs:
         shell: pwsh
         run: |
           echo "LIBCLANG_PATH=C:\Program Files\LLVM\lib" >> $env:GITHUB_ENV
+          # bindgen parses the MSVC STL with choco's libclang, which can trail the
+          # Clang version the runner's STL demands (STL1000 in mozangle's build).
+          # Bindings only need the declarations, so skip the STL's version check.
+          echo "BINDGEN_EXTRA_CLANG_ARGS=-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH" >> $env:GITHUB_ENV
 
       - name: Install NDI Runtime
         shell: pwsh
