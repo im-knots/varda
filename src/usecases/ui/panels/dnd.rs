@@ -132,8 +132,8 @@ enum FxSelect {
 pub(super) fn resolve_filter_name(data: &UIData, filter_idx: usize) -> Option<String> {
     data.filters
         .iter()
-        .find(|(_, ri)| *ri == filter_idx)
-        .map(|(name, _)| name.clone())
+        .find(|f| f.index == filter_idx)
+        .map(|f| f.name.clone())
 }
 
 pub(super) fn handle_library_dnd(ui: &egui::Ui, data: &UIData, actions: &mut UIActions) {

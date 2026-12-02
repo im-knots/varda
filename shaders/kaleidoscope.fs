@@ -2,7 +2,7 @@
     "DESCRIPTION": "Kaleidoscope mirror effect",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Filter", "Distortion"],
+    "CATEGORIES": ["Filter", "Transform", "Distort"],
     "INPUTS": [
         {
             "NAME": "inputImage",

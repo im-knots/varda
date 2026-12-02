@@ -2,7 +2,7 @@
     "DESCRIPTION": "Particle system generator - procedural particle field",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative"],
+    "CATEGORIES": ["Generator", "Simulation"],
     "INPUTS": [
         {"NAME": "particle_count", "TYPE": "float", "DEFAULT": 40.0, "MIN": 5.0, "MAX": 100.0, "LABEL": "Particle Count"},
         {"NAME": "particle_size", "TYPE": "float", "DEFAULT": 0.02, "MIN": 0.005, "MAX": 0.08, "LABEL": "Particle Size"},

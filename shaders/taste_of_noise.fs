@@ -2,7 +2,7 @@
     "DESCRIPTION": "Taste Of Noise 7 - organic fractal structures using iterative folding and smooth blending, with temporal accumulation feedback",
     "CREDIT": "Varda VJ (ported from leon's 'Taste Of Noise 7', https://www.shadertoy.com/view/NddSWs)",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative"],
+    "CATEGORIES": ["Generator", "Noise & Flow"],
     "INPUTS": [
         {"NAME": "speed",      "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 3.0,  "LABEL": "Speed"},
         {"NAME": "fold_start", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.1, "MAX": 10.0, "LABEL": "Fold Start"},

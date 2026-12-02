@@ -1,7 +1,7 @@
 /*{
     "DESCRIPTION": "Simple plasma effect",
     "CREDIT": "Varda Test",
-    "CATEGORIES": ["Generator"],
+    "CATEGORIES": ["Generator", "Noise & Flow"],
     "INPUTS": [
         {
             "NAME": "speed",

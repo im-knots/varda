@@ -2,7 +2,7 @@
     "DESCRIPTION": "Clouds - flythrough of a raymarched volumetric cloud layer with sun glow and rim-lit cloud shadowing",
     "CREDIT": "Varda VJ (ported from a Shadertoy cloud flythrough sketch, https://www.shadertoy.com/view/4sXGRM)",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative"],
+    "CATEGORIES": ["Generator", "3D Worlds"],
     "INPUTS": [
         {"NAME": "speed", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 3.0, "LABEL": "Speed"},
         {"NAME": "sway", "TYPE": "float", "GROUP": "Camera", "DEFAULT": 5000.0, "MIN": 0.0, "MAX": 12000.0, "LABEL": "Flight Sway"},

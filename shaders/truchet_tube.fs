@@ -2,7 +2,7 @@
     "DESCRIPTION": "Varda VJ port of an untitled Shadertoy superquadric Truchet-tube raymarcher — first-person flythrough of an infinite tunnel built from randomly-oriented superquadric 'truchet arc' cells",
     "CREDIT": "Varda VJ (ported from an untitled/uncredited Shadertoy superquadric Truchet-tube raymarcher)",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative"],
+    "CATEGORIES": ["Generator", "3D Worlds"],
     "INPUTS": [
         {"NAME": "speed", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 3.0, "LABEL": "Speed"},
         {"NAME": "thickness", "TYPE": "float", "DEFAULT": 0.1, "MIN": 0.02, "MAX": 0.3, "LABEL": "Tube Thickness"},

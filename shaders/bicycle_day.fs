@@ -2,7 +2,7 @@
     "DESCRIPTION": "Bicycle Day - raymarched 'Amazing Surface' fractal tunnel shaded only by normals and dark edge-detection lines, with a low sun and a procedural rainbow trail",
     "CREDIT": "Varda VJ (ported from Kali's 'Fractal Cartoon', formerly 'DE edge detection'; rainbow-trail math adapted from mu6k's Nyan Cat shader, https://www.shadertoy.com/view/4dXGWH; fractal tree/ground geometry folded in from a hg_sdf-based fractal-forest snippet)",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative", "3D", "Fractal"],
+    "CATEGORIES": ["Generator", "Fractal", "3D"],
     "INPUTS": [
         {"NAME": "speed", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 3.0, "LABEL": "Speed"},
         {"NAME": "ray_steps", "TYPE": "float", "GROUP": "Detail", "DEFAULT": 150.0, "MIN": 60.0, "MAX": 250.0, "LABEL": "Ray Steps"},

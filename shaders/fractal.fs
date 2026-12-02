@@ -2,7 +2,7 @@
     "DESCRIPTION": "Fractal - Mandelbrot / Julia set generator",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative"],
+    "CATEGORIES": ["Generator", "Fractal"],
     "INPUTS": [
         {"NAME": "fractal_type", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0, "LABEL": "Type (0=Mandelbrot 1=Julia)"},
         {"NAME": "zoom", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.1, "MAX": 50.0, "LABEL": "Zoom"},

@@ -2,7 +2,7 @@
     "DESCRIPTION": "Voronoi - animated cellular/organic Voronoi pattern",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative"],
+    "CATEGORIES": ["Generator", "Pattern"],
     "INPUTS": [
         {"NAME": "cell_count", "TYPE": "float", "DEFAULT": 8.0, "MIN": 2.0, "MAX": 30.0, "LABEL": "Cell Count"},
         {"NAME": "anim_speed", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 5.0, "LABEL": "Speed"},

@@ -2,7 +2,7 @@
     "DESCRIPTION": "Sacred Geometry - Flower of Life, Metatron's Cube, Sri Yantra, Seed of Life, Vesica Piscis, Pentagram, Fibonacci Spiral",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative"],
+    "CATEGORIES": ["Generator", "Pattern"],
     "INPUTS": [
         {"NAME": "pattern", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 6.0, "LABEL": "Pattern (0=Flower 1=Metatron 2=Sri Yantra 3=Seed 4=Vesica 5=Pentagram 6=Fibonacci)"},
         {"NAME": "layers", "TYPE": "float", "DEFAULT": 3.0, "MIN": 1.0, "MAX": 6.0, "LABEL": "Layers"},

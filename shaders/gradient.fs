@@ -2,7 +2,7 @@
     "DESCRIPTION": "Color gradient generator - linear, radial, or angular",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator"],
+    "CATEGORIES": ["Generator", "Basic"],
     "INPUTS": [
         {"NAME": "gradient_type", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 2.0, "LABEL": "Type (0=Linear 1=Radial 2=Angular)"},
         {"NAME": "angle", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 6.283, "LABEL": "Angle"},

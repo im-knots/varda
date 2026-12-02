@@ -461,6 +461,27 @@ pub struct LibraryEntry {
     /// Draw the entry highlighted (Varda's own windows).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub highlight: bool,
+    /// What a shader's header says about it, for shader entries. Left out of
+    /// the published state: it never changes between ticks and would grow
+    /// every state diff. `/api/library/*` serves it.
+    #[serde(skip)]
+    pub info: Option<std::sync::Arc<ShaderInfo>>,
+}
+
+/// A shader's description, credit, version and tags, from its ISF header.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, utoipa::ToSchema)]
+pub struct ShaderInfo {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub credit: Option<String>,
+    /// The file's own version (`VSN`), when it sets one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    /// The library heading the shader is listed under.
+    pub group: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
 }
 
 impl LibraryEntry {
@@ -474,6 +495,7 @@ impl LibraryEntry {
             connected: None,
             removable: false,
             highlight: false,
+            info: None,
         }
     }
 }

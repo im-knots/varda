@@ -2,7 +2,7 @@
     "DESCRIPTION": "Big Bang — cyclical cosmic evolution with fluid-sim galaxy dust, stellar lifecycle, expansion/crunch",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator"],
+    "CATEGORIES": ["Generator", "Space"],
     "INPUTS": [
         {"NAME": "speed", "TYPE": "float", "DEFAULT": 0.3, "MIN": 0.0, "MAX": 5.0, "LABEL": "Cycle Speed"},
         {"NAME": "star_speed", "TYPE": "float", "GROUP": "Motion", "DEFAULT": 0.5, "MIN": 0.0, "MAX": 3.0, "LABEL": "Star Speed"},

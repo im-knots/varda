@@ -2,7 +2,7 @@
     "DESCRIPTION": "Edge detection with glow effect",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Filter", "Stylize"],
+    "CATEGORIES": ["Filter", "Light"],
     "INPUTS": [
         {
             "NAME": "inputImage",

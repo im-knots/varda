@@ -2,7 +2,7 @@
     "DESCRIPTION": "Kinect liquid light - 1960s oil/water/dye overhead projector look driven by a live depth sensor. Three immiscible dyes advect through a fluid field that bodies push around, with thin-film iridescence and an orbiting 3D camera that parallaxes the depth relief. Requires an attached depth sensor (Kinect v1).",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative", "Interactive"],
+    "CATEGORIES": ["Generator", "Depth Sensor", "Interactive"],
     "INPUTS": [
         {"NAME": "flow_speed", "TYPE": "float", "DEFAULT": 0.25, "MIN": 0.0, "MAX": 1.0, "LABEL": "Flow Speed"},
         {"NAME": "blob_scale", "TYPE": "float", "GROUP": "Form", "DEFAULT": 1.5, "MIN": 0.5, "MAX": 4.0, "LABEL": "Blob Scale"},

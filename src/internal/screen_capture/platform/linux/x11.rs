@@ -280,7 +280,7 @@ fn monitors(conn: &RustConnection, root: Window) -> Vec<MonitorRect> {
         .randr_get_monitors(root, true)
         .ok()
         .and_then(|c| c.reply().ok())
-        .map(|reply| {
+        .map_or_default(|reply| {
             reply
                 .monitors
                 .into_iter()
@@ -299,8 +299,7 @@ fn monitors(conn: &RustConnection, root: Window) -> Vec<MonitorRect> {
                     height: m.height,
                 })
                 .collect::<Vec<_>>()
-        })
-        .unwrap_or_default();
+        });
     if !listed.is_empty() {
         return listed;
     }
@@ -308,7 +307,7 @@ fn monitors(conn: &RustConnection, root: Window) -> Vec<MonitorRect> {
     conn.get_geometry(root)
         .ok()
         .and_then(|c| c.reply().ok())
-        .map(|g| {
+        .map_or_default(|g| {
             vec![MonitorRect {
                 label: "Display 1".to_string(),
                 x: 0,
@@ -317,7 +316,6 @@ fn monitors(conn: &RustConnection, root: Window) -> Vec<MonitorRect> {
                 height: g.height,
             }]
         })
-        .unwrap_or_default()
 }
 
 fn client_list(conn: &RustConnection, root: Window) -> Vec<Window> {

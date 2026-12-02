@@ -2,7 +2,7 @@
     "DESCRIPTION": "Apollonian Glow - dual raymarched fractal tunnel (Kali-fold + Apollonian sphere inversion) lit entirely by an accumulated glow trail, with a reflection pass",
     "CREDIT": "Varda VJ (ported from Shane's 'Apollonian Glow', https://www.shadertoy.com/view/7XXGDs, glow technique from mrange, https://www.shadertoy.com/view/N3sGWB)",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative", "3D", "Fractal"],
+    "CATEGORIES": ["Generator", "Fractal", "3D"],
     "INPUTS": [
         {"NAME": "speed", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 3.0, "LABEL": "Speed"},
         {"NAME": "zoom", "TYPE": "float", "GROUP": "Camera", "DEFAULT": 2.0, "MIN": 0.5, "MAX": 6.0, "LABEL": "Zoom"},

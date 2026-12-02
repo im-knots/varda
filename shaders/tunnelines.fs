@@ -2,7 +2,7 @@
     "DESCRIPTION": "Tunnel lines - infinite tunnel with animated lines",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative"],
+    "CATEGORIES": ["Generator", "Pattern"],
     "INPUTS": [
         {"NAME": "tunnel_speed", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 5.0, "LABEL": "Speed"},
         {"NAME": "line_count", "TYPE": "float", "DEFAULT": 16.0, "MIN": 2.0, "MAX": 64.0, "LABEL": "Line Count"},

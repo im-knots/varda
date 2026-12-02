@@ -2,7 +2,7 @@
     "DESCRIPTION": "Black Hole — Particle-streak shell with emergent accretion disk, jets, orbiting crystals. Black & white.",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative", "3D"],
+    "CATEGORIES": ["Generator", "Space", "3D"],
     "INPUTS": [
         {"NAME": "camera_speed",    "TYPE": "float", "GROUP": "Camera", "DEFAULT": 0.3,  "MIN": 0.0, "MAX": 2.0,  "LABEL": "Camera Speed"},
         {"NAME": "orbit_radius",   "TYPE": "float", "GROUP": "Camera", "DEFAULT": 5.0,  "MIN": 2.0, "MAX": 10.0, "LABEL": "Orbit Radius"},

@@ -220,7 +220,7 @@ impl Macro {
                 self.fan_targets(&mut out);
             }
             MacroKind::Button => {
-                let behavior = self.button.as_ref().map(|b| b.behavior).unwrap_or_default();
+                let behavior = self.button.as_ref().map_or_default(|b| b.behavior);
                 match behavior {
                     ButtonBehavior::Momentary => {
                         self.value = if raw > 0.5 { 1.0 } else { 0.0 };

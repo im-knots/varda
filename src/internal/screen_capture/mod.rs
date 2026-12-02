@@ -601,7 +601,7 @@ fn capture_loop(
     connected: &AtomicBool,
 ) {
     let self_paced = session.is_self_paced();
-    let mut applied = config.lock().ok().map(|c| c.clone()).unwrap_or_default();
+    let mut applied = config.lock().ok().map_or_default(|c| c.clone());
     let mut interval = poll_interval(applied.frame_interval(), self_paced);
     log::debug!(
         "Screen capture {id} thread started ('{}', self_paced={self_paced}, poll={interval:?})",

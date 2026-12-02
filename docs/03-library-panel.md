@@ -8,7 +8,7 @@ The panel is a stack of collapsible sections, in this order:
 
 | Section | Contents |
 |---------|----------|
-| **🎨 Generators** | ISF generator shaders. Count shown in the header. |
+| **🎨 Generators** | ISF generator shaders, grouped by kind (see [Shader Groups](#shader-groups)). Count shown in the header. |
 | **🖼 Images** | Per-channel **📁 Load to [Channel]** button (opens a file dialog). |
 | **🎬 Video** | Per-channel **📁 Load to [Channel]** button (opens a file dialog). |
 | **📹 Cameras** | Detected camera devices, with a **🔄 Rescan** button. |
@@ -20,7 +20,7 @@ The panel is a stack of collapsible sections, in this order:
 | **🌐 HTML Sources** | Web pages (HTML/CSS/JS) rendered by Servo (see below). |
 | **T Text** | A text deck (see below). |
 | **🔗 Syphon** / **🔗 Spout** | Discovered Syphon servers (macOS) or Spout senders (Windows), with a **🔄 Rescan** button. Shown only on the platform that supports them. |
-| **🔮 Effects** | ISF filter shaders for effect chains. |
+| **🔮 Effects** | ISF filter shaders for effect chains, grouped by kind (see [Shader Groups](#shader-groups)). |
 | **💾 Deck Presets** | Saved deck presets (shown only when presets exist). |
 | **💾 Channel Presets** | Saved channel presets (shown only when presets exist). |
 
@@ -34,12 +34,32 @@ The **🔍 Search library** field at the top of the panel filters every section 
 
 - Each section lists only its matching entries, and its header count shows the number of matches.
 - Sections with matches open; sections without any are hidden. If nothing matches, the panel shows **No matches**.
-- Matching ignores case and finds the text anywhere in an entry's name, its second line (such as a stream URL or mode), or its sub-heading (such as **Displays** or **Windows**). Effects and presets match on their name.
+- Matching ignores case and finds the text anywhere in an entry's name, its second line (such as a stream URL or mode), or its sub-heading (such as **Displays**, **Windows** or a shader group). Generators and effects also match on their description, author and tags, so `3d` lists every 3D shader and an author's name lists their shaders. Presets match on their name.
 - Rescan buttons, notices and **+ Add** / **📁 Load to** controls are hidden while you search.
 - Results drag and double-click as usual.
 - Click **✕** beside the field, or press **Escape** in it, to clear the search. Sections return to the open or closed state they had before.
 
 The search is not saved when you quit.
+
+## Shader Groups
+
+Generators and Effects list their shaders under group headings, alphabetically within each group. To list them by name instead, click **A-Z** beside the search field; click it again to go back to groups. The choice is saved with your stage settings.
+
+| List | Groups, in order |
+|------|------------------|
+| **Effects** | Color, Key & Mask, Blur, Light, Distort, Transform, Stylize, Retro, Glitch, Time, Analysis |
+| **Generators** | Basic, Pattern, Noise & Flow, Fractal, 3D Worlds, Space, Simulation, Audio, Depth Sensor |
+
+A shader's group comes from the `CATEGORIES` list in its ISF header: the first name that is a group, or a common name for one (for example `Color Adjustment` is Color, `Masking` is Key & Mask, `Raymarching` is 3D Worlds). Other names, such as `Shadertoy` or an author tag, become tags. See [Shader Authoring](14-isf-authoring.md#metadata-format) for the full list.
+
+Your own shaders that match no group are listed after the groups:
+
+- A file directly in a shader folder goes under **Other**.
+- A file inside a subfolder goes under a **📁** heading named after the top-level subfolder, however deep the file sits. Keep each shader pack in its own folder to get one heading per pack.
+
+### Details
+
+Click a generator or effect to show its details at the bottom of the panel: description, **By** (the header's `CREDIT`), **Version** (only when the header sets `VSN`), **Group** and **Tags**. Click the same shader again, or **✕**, to close them. The details stay open while you search.
 
 ## Drag-and-Drop
 

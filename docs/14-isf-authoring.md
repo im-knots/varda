@@ -12,7 +12,7 @@ The dialect also supports features ISF lacks: [compute shaders](#compute-shaders
 |------|-----------|---------|
 | **Generator** | No `image` type inputs | Creates visuals from scratch (patterns, fractals, color fields) |
 | **Filter** | Has at least one `image` input | Processes an input image (blur, color grade, distort) |
-| **Transition** | Has `Transition` category + image inputs | Blends two images via a `progress` parameter (dissolve, wipe, push) |
+| **Transition** | `startImage` and `endImage` image inputs plus a float `progress`, or the `Transition` category | Blends two images via a `progress` parameter (dissolve, wipe, push) |
 
 Varda classifies shaders automatically from their metadata.
 
@@ -30,6 +30,35 @@ Every ISF shader starts with a JSON block in a block comment:
     ]
 }*/
 ```
+
+### Categories and library groups
+
+`CATEGORIES` decides which heading the [Library](03-library-panel.md#shader-groups) lists the shader under. Varda uses the first name in the list that is a group for the shader's kind, or one of the common names below. Names that match nothing are skipped and shown as tags, so `["Shadertoy", "Blur"]` lands in Blur. `Generator`, `Filter` and `Transition` are skipped too. The shaders Varda ships write the type, then the group, then tags: `["Generator", "Fractal", "3D"]`.
+
+| Kind | Group | Also accepted (any case) |
+|------|-------|--------------------------|
+| Effect | Color | Color Effect, Color Adjustment, Image Control |
+| Effect | Key & Mask | Keying, Key, Masking, Mask, Matte |
+| Effect | Blur | |
+| Effect | Light | Glow |
+| Effect | Distort | Distortion, Distortion Effect, Warp, Displace, Twist, Ripple Distortion Effect |
+| Effect | Transform | Geometry Adjustment, Geometry, Tile Effect, Kaleidoscope, Mirror |
+| Effect | Stylize | Halftone Effect, Sharpen, Noise, Edge |
+| Effect | Retro | Film, VHS |
+| Effect | Glitch | Destruction, Signal, Datamosh |
+| Effect | Time | Feedback, Delay, Trails |
+| Effect | Analysis | Histogram |
+| Generator | Basic | Color, Test Pattern, Gradient, Gradients, Solid |
+| Generator | Pattern | Patterns, Geometry, Shapes, Stripes, Grid, Tiles, Voronoi, Lines, Circles, Truchet |
+| Generator | Noise & Flow | Noise, Perlin, FBM, Waves, Plasma, Fire, Fluid |
+| Generator | Fractal | Mandelbrot, Julia |
+| Generator | 3D Worlds | 3D, Raymarching, Raymarch, Raytracing, Volumetric, Terrain, SDF |
+| Generator | Space | Stars, Starfield, Galaxy, Nebula, Blackhole, Aurora |
+| Generator | Simulation | Particles, Cellular Automata, Reaction Diffusion, Physics |
+| Generator | Audio | Audio Visualizer, Audio Reactive, MIDI Visualizer, Visualizer |
+| Generator | Depth Sensor | Depth, Kinect |
+
+A shader with no matching name is listed under **Other**, or under its pack folder's name when it sits in a subfolder of a shader folder. `VSN`, the shader's own version, shows in the library details when set.
 
 ### Input Types
 

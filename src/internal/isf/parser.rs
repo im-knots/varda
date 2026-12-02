@@ -1,6 +1,9 @@
+use super::library::{Grouping, Placement};
 use super::metadata::ISFMetadata;
+use crate::engine::value::provider::ShaderInfo;
 use anyhow::{Context, Result};
 use std::path::Path;
+use std::sync::Arc;
 
 /// Parsed ISF shader file.
 #[derive(Debug, Clone)]
@@ -13,6 +16,16 @@ pub struct ISFShader {
 
     /// For debugging and hot-reload.
     pub file_path: Option<String>,
+
+    /// Library group and tags, resolved from `CATEGORIES`.
+    pub grouping: Grouping,
+
+    /// Top-level folder under the library path the file was found in, when
+    /// it sits in one. Lists ungrouped shaders under their pack's name.
+    pub pack: Option<String>,
+
+    /// Header details for the library, shared with snapshots.
+    pub info: Arc<ShaderInfo>,
 }
 
 impl ISFShader {
@@ -42,12 +55,47 @@ impl ISFShader {
         // ISF files start with a `/*{ ... }*/` JSON header.
         let (metadata, fragment_source) = extract_json_and_glsl(content)?;
 
-        Ok(ISFShader {
+        let grouping = metadata.grouping();
+        let mut shader = ISFShader {
             metadata,
             fragment_source,
             vertex_source: None,
             file_path: None,
-        })
+            grouping,
+            pack: None,
+            info: Arc::default(),
+        };
+        shader.info = Arc::new(shader.build_info());
+        Ok(shader)
+    }
+
+    /// Where the library lists this shader.
+    #[must_use]
+    pub fn placement(&self) -> Placement<'_> {
+        match (self.grouping.group, self.pack.as_deref()) {
+            (Some(i), _) => Placement::Group(i),
+            (None, Some(folder)) => Placement::Folder(folder),
+            (None, None) => Placement::Other,
+        }
+    }
+
+    /// Records the pack folder the file was installed in.
+    pub fn set_pack(&mut self, pack: Option<String>) {
+        if self.pack != pack {
+            self.pack = pack;
+            self.info = Arc::new(self.build_info());
+        }
+    }
+
+    fn build_info(&self) -> ShaderInfo {
+        let m = &self.metadata;
+        ShaderInfo {
+            description: m.description.clone(),
+            credit: m.credit.clone(),
+            version: m.vsn.clone(),
+            group: self.placement().heading(m.kind()).into_owned(),
+            tags: self.grouping.tags.clone(),
+        }
     }
 
     /// Shader name from metadata, else the filename.
@@ -418,5 +466,45 @@ void main() {}
 "#;
         let shader = ISFShader::from_string(isf).unwrap();
         assert!(shader.metadata.is_transition());
+    }
+
+    fn kind_of(categories: &str, inputs: &str) -> crate::isf::ShaderKind {
+        let isf = format!(
+            "/*{{\"CATEGORIES\": {categories}, \"INPUTS\": {inputs}}}*/\nvoid main() {{}}\n"
+        );
+        ISFShader::from_string(&isf).unwrap().metadata.kind()
+    }
+
+    const TRANSITION_INPUTS: &str = r#"[
+        {"NAME": "startImage", "TYPE": "image"},
+        {"NAME": "endImage", "TYPE": "image"},
+        {"NAME": "progress", "TYPE": "float"}
+    ]"#;
+
+    /// The ISF spec defines a transition by its inputs; Vidvox's tag theirs
+    /// `Wipe` or `Dissolve`, never `Transition`.
+    #[test]
+    fn transitions_are_found_by_their_inputs() {
+        use crate::isf::ShaderKind;
+        assert_eq!(
+            kind_of(r#"["Wipe"]"#, TRANSITION_INPUTS),
+            ShaderKind::Transition
+        );
+        assert_eq!(kind_of("[]", TRANSITION_INPUTS), ShaderKind::Transition);
+        assert_eq!(
+            kind_of(
+                r#"["Wipe"]"#,
+                r#"[{"NAME": "inputImage", "TYPE": "image"}]"#
+            ),
+            ShaderKind::Effect
+        );
+        assert_eq!(
+            kind_of(
+                "[]",
+                r#"[{"NAME": "startImage", "TYPE": "image"}, {"NAME": "endImage", "TYPE": "image"}]"#
+            ),
+            ShaderKind::Effect
+        );
+        assert_eq!(kind_of(r#"["Generator"]"#, "[]"), ShaderKind::Generator);
     }
 }

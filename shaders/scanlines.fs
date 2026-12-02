@@ -2,7 +2,7 @@
     "DESCRIPTION": "Scan Lines - CRT-style horizontal scan lines",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Filter", "Stylize"],
+    "CATEGORIES": ["Filter", "Retro"],
     "INPUTS": [
         {"NAME": "inputImage", "TYPE": "image"},
         {"NAME": "line_density", "LABEL": "Line Density", "TYPE": "float", "DEFAULT": 400.0, "MIN": 50.0, "MAX": 1000.0},

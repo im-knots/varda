@@ -2,7 +2,7 @@
     "DESCRIPTION": "Fire - procedural animated fire effect",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator"],
+    "CATEGORIES": ["Generator", "Noise & Flow"],
     "INPUTS": [
         {"NAME": "fire_speed", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 5.0, "LABEL": "Speed"},
         {"NAME": "fire_scale", "TYPE": "float", "DEFAULT": 4.0, "MIN": 1.0, "MAX": 12.0, "LABEL": "Scale"},

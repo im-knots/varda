@@ -437,6 +437,9 @@ mod tests {
         let (status, json) = get_json(router_with_state(), "/api/library/effects").await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(json[0]["name"], "Blur");
+        // Header details come from the library route, not the state diff.
+        assert!(json[0]["info"].is_object());
+        assert!(json[0]["info"]["group"].is_string());
     }
 
     #[tokio::test]

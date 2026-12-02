@@ -44,8 +44,7 @@ pub fn parse_lut_file(path: &Path) -> Result<ParsedLut> {
     let ext = path
         .extension()
         .and_then(|e| e.to_str())
-        .map(str::to_lowercase)
-        .unwrap_or_default();
+        .map_or_default(str::to_lowercase);
     let content = std::fs::read_to_string(path)
         .with_context(|| format!("Failed to read LUT file: {}", path.display()))?;
     match ext.as_str() {

@@ -2,7 +2,7 @@
     "DESCRIPTION": "Zoom effect - scales the image from a center point",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Filter", "Distortion"],
+    "CATEGORIES": ["Filter", "Transform", "Distort"],
     "INPUTS": [
         {"NAME": "inputImage", "TYPE": "image"},
         {"NAME": "zoom_amount", "LABEL": "Zoom", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.1, "MAX": 10.0},

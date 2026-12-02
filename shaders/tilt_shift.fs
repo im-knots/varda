@@ -2,7 +2,7 @@
     "DESCRIPTION": "Tilt Shift - fake miniature/selective focus blur",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Filter", "Stylize"],
+    "CATEGORIES": ["Filter", "Blur"],
     "INPUTS": [
         {"NAME": "inputImage", "TYPE": "image"},
         {"NAME": "focus_pos", "LABEL": "Focus Position", "TYPE": "float", "DEFAULT": 0.5, "MIN": 0.0, "MAX": 1.0},

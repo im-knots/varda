@@ -1,7 +1,7 @@
 /*{
     "DESCRIPTION": "Turing pattern - brain coral reaction-diffusion (Gray-Scott model)",
     "CREDIT": "Varda VJ - Based on Karl Sims tutorial",
-    "CATEGORIES": ["Generator", "Generative"],
+    "CATEGORIES": ["Generator", "Simulation"],
     "INPUTS": [
         {
             "NAME": "seed",

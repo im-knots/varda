@@ -110,19 +110,15 @@ impl OutputSinkProvider for DisplayProvider {
 
     /// Every monitor, as a ready-made display config.
     fn library(&self, query: &SinkQuery) -> LibrarySection {
-        let entries = query
-            .services
-            .get::<Monitors>()
-            .map(|monitors| {
-                monitors
-                    .list
-                    .iter()
-                    .map(|(name, _)| {
-                        LibraryEntry::new(name.clone(), SinkConfig::new(DISPLAY).with("name", name))
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
+        let entries = query.services.get::<Monitors>().map_or_default(|monitors| {
+            monitors
+                .list
+                .iter()
+                .map(|(name, _)| {
+                    LibraryEntry::new(name.clone(), SinkConfig::new(DISPLAY).with("name", name))
+                })
+                .collect()
+        });
         LibrarySection {
             entries,
             rescan: true,

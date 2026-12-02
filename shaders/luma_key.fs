@@ -2,7 +2,7 @@
     "DESCRIPTION": "Luma Key - keys out pixels based on brightness, with analog simulation",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Filter", "Color"],
+    "CATEGORIES": ["Filter", "Key & Mask"],
     "INPUTS": [
         {"NAME": "inputImage", "TYPE": "image"},
         {"NAME": "threshold", "LABEL": "Threshold", "TYPE": "float", "DEFAULT": 0.1, "MIN": 0.0, "MAX": 1.0},

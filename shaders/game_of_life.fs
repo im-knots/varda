@@ -2,7 +2,7 @@
     "DESCRIPTION": "Conway's Game of Life - real cellular automaton with persistent state",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative"],
+    "CATEGORIES": ["Generator", "Simulation"],
     "INPUTS": [
         {"NAME": "grid_size", "TYPE": "float", "DEFAULT": 128.0, "MIN": 32.0, "MAX": 512.0, "LABEL": "Grid Size"},
         {"NAME": "sim_speed", "TYPE": "float", "DEFAULT": 10.0, "MIN": 1.0, "MAX": 60.0, "LABEL": "Generations/Sec"},

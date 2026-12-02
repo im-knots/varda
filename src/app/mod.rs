@@ -280,10 +280,9 @@ pub(crate) struct RenderTarget {
     pub target_fps: u32,
 }
 
-/// Audio input and the textures shaders read it from.
+/// Audio input.
 pub(crate) struct Audio {
     pub manager: AudioManager,
-    pub textures: crate::audio::AudioTextures,
 }
 
 /// Cross-thread message passing.
@@ -478,7 +477,6 @@ impl VardaApp {
         let publication = std::sync::Arc::new(publish::StatePublication::default());
 
         log::info!("[STARTUP]   GPU resources (textures, mixer)...");
-        let audio_textures = crate::audio::AudioTextures::new(&gpu.device);
         let calibration_textures =
             crate::renderer::context::create_calibration_textures(&gpu.device, &gpu.queue, 8);
         let mixer = Mixer::new(&gpu, DEFAULT_RENDER_WIDTH, DEFAULT_RENDER_HEIGHT)?;
@@ -515,7 +513,6 @@ impl VardaApp {
             },
             audio: Audio {
                 manager: audio_manager,
-                textures: audio_textures,
             },
             sources: DeckSources {
                 registry,

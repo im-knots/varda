@@ -2,7 +2,7 @@
     "DESCRIPTION": "Eyes - a tiled grid of procedural cartoon eyes with autonomous blinking, drifting gaze, and IQ cosine-palette irises",
     "CREDIT": "Varda VJ (ported from a Shadertoy 'eyes' generator sketch; cosine palette technique by Inigo Quilez)",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative"],
+    "CATEGORIES": ["Generator", "Pattern"],
     "INPUTS": [
         {"NAME": "speed", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 3.0, "LABEL": "Speed"},
         {"NAME": "eyes_x", "TYPE": "float", "DEFAULT": 5.0, "MIN": 1.0, "MAX": 12.0, "LABEL": "Eyes Across"},

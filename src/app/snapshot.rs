@@ -356,24 +356,9 @@ fn build_sequence_snapshots(mixer: &crate::mixer::Mixer) -> Vec<SequenceSnapshot
 
 /// Build a `RegistrySnapshot` from the current `VardaApp` state.
 pub(crate) fn build_registry_snapshot(app: &VardaApp) -> RegistrySnapshot {
-    let mut generators: Vec<(String, usize)> = app
-        .sources
-        .registry
-        .generators()
-        .iter()
-        .enumerate()
-        .map(|(i, s)| (s.name(), i))
-        .collect();
-    generators.sort_by_key(|a| a.0.to_lowercase());
-    let mut filters: Vec<(String, usize)> = app
-        .sources
-        .registry
-        .filters()
-        .iter()
-        .enumerate()
-        .map(|(i, s)| (s.name(), i))
-        .collect();
-    filters.sort_by_key(|a| a.0.to_lowercase());
+    let registry = &app.sources.registry;
+    let generators = registry.listing(crate::isf::ShaderKind::Generator);
+    let filters = registry.listing(crate::isf::ShaderKind::Effect);
     RegistrySnapshot {
         generators,
         filters,
@@ -383,23 +368,18 @@ pub(crate) fn build_registry_snapshot(app: &VardaApp) -> RegistrySnapshot {
 
 /// Build a `MidiSnapshot` from the current `VardaApp` state.
 pub(crate) fn build_midi_snapshot(app: &VardaApp) -> MidiSnapshot {
-    let devices = app
-        .input
-        .midi_devices
-        .as_ref()
-        .map(|mgr| {
-            mgr.device_list()
-                .iter()
-                .map(|d| MidiDeviceSnapshot {
-                    id: d.id,
-                    name: d.name.clone(),
-                    enabled: d.enabled,
-                    has_output: d.has_output,
-                    profile: d.profile_name().to_string(),
-                })
-                .collect()
-        })
-        .unwrap_or_default();
+    let devices = app.input.midi_devices.as_ref().map_or_default(|mgr| {
+        mgr.device_list()
+            .iter()
+            .map(|d| MidiDeviceSnapshot {
+                id: d.id,
+                name: d.name.clone(),
+                enabled: d.enabled,
+                has_output: d.has_output,
+                profile: d.profile_name().to_string(),
+            })
+            .collect()
+    });
 
     let mappings = {
         let sorted = app.input.midi_mappings.sorted_mappings();
@@ -809,8 +789,7 @@ pub(crate) fn build_output_snapshot(app: &VardaApp) -> OutputSnapshot {
             .sources
             .services
             .get::<crate::output::window::Monitors>()
-            .map(|m| m.list.as_slice())
-            .unwrap_or_default()
+            .map_or_default(|m| m.list.as_slice())
             .iter()
             .enumerate()
             .map(|(i, (name, handle))| {
@@ -1103,22 +1082,27 @@ mod tests {
             return;
         };
         let snap = build_registry_snapshot(&app);
-        // Sorted case-insensitively.
-        for pair in snap.generators.windows(2) {
-            assert!(
-                pair[0].0.to_lowercase() <= pair[1].0.to_lowercase(),
-                "generators not sorted: {} > {}",
-                pair[0].0,
-                pair[1].0,
-            );
-        }
-        for pair in snap.filters.windows(2) {
-            assert!(
-                pair[0].0.to_lowercase() <= pair[1].0.to_lowercase(),
-                "filters not sorted: {} > {}",
-                pair[0].0,
-                pair[1].0,
-            );
+        // Grouped in library order, then case-insensitively by name.
+        for (kind, list) in [
+            (crate::isf::ShaderKind::Generator, &snap.generators),
+            (crate::isf::ShaderKind::Effect, &snap.filters),
+        ] {
+            let rank = |l: &crate::engine::types::ShaderListing| {
+                kind.groups()
+                    .iter()
+                    .position(|g| g.name == l.info.group)
+                    .unwrap_or(usize::MAX)
+            };
+            for pair in list.windows(2) {
+                let a = (rank(&pair[0]), pair[0].name.to_lowercase());
+                let b = (rank(&pair[1]), pair[1].name.to_lowercase());
+                assert!(
+                    a <= b,
+                    "not in library order: {} > {}",
+                    pair[0].name,
+                    pair[1].name
+                );
+            }
         }
     }
 

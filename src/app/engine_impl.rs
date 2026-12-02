@@ -835,10 +835,17 @@ mod tests {
         let plain = deck_center(&app, &deck);
         let effect = add_invert(&mut app, &deck);
         frame(&mut app);
-        assert!(
-            close(deck_center(&app, &deck), plain),
-            "unchanged while building"
-        );
+        // A fast worker can finish before the frame takes the build, and then the
+        // frame already draws the effect. Only a frame drawn while it still builds
+        // proves the pass-through.
+        if effect_status(&app, &effect)
+            == Some(crate::engine::value::effect::EffectStatus::Building)
+        {
+            assert!(
+                close(deck_center(&app, &deck), plain),
+                "unchanged while building"
+            );
+        }
         until_built(&mut app, &effect);
         frame(&mut app);
         assert!(

@@ -31,6 +31,9 @@ pub struct StagePrefs {
     /// Whether the stage editor is in 3D Dome mode.
     #[serde(default)]
     pub dome_mode_active: bool,
+    /// How the library panel orders shaders.
+    #[serde(default)]
+    pub library_sort: crate::engine::value::editor::LibrarySort,
     /// Active dome preset.
     #[serde(default = "default_dome_preset")]
     pub dome_preset: crate::renderer::slicer::DomePreset,
@@ -71,6 +74,7 @@ impl Default for StagePrefs {
             stage_editor_open: false,
             dome_preview_open: false,
             dome_mode_active: false,
+            library_sort: crate::engine::value::editor::LibrarySort::Groups,
             dome_preset: crate::renderer::slicer::DomePreset::Quad,
             dome_geometry: crate::renderer::slicer::DomeGeometry::default(),
             domemaster_resolution: crate::renderer::dome::DomemasterResolution::default(),
@@ -92,6 +96,7 @@ impl StagePrefs {
             stage_editor_open: self.stage_editor_open,
             dome_preview_open: self.dome_preview_open,
             dome_mode_active: self.dome_mode_active,
+            library_sort: self.library_sort,
         }
     }
 
@@ -630,6 +635,7 @@ pub fn snapshot_stage(
         stage_editor_open: editor.stage_editor_open,
         dome_preview_open: editor.dome_preview_open,
         dome_mode_active: editor.dome_mode_active,
+        library_sort: editor.library_sort,
         dome_preset: dome.preset,
         dome_geometry: dome.geometry,
         domemaster_resolution,
@@ -1016,6 +1022,24 @@ mod tests {
     use super::*;
     use crate::renderer::GpuContext;
     use std::collections::HashMap;
+
+    /// A `stage.json` written before the library sort existed loads in
+    /// group order, and the choice round-trips once saved.
+    #[test]
+    fn library_sort_defaults_to_groups_and_round_trips() {
+        use crate::engine::value::editor::LibrarySort;
+        let old: StagePrefs = serde_json::from_str("{}").expect("empty prefs");
+        assert_eq!(old.library_sort, LibrarySort::Groups);
+
+        let prefs = StagePrefs {
+            library_sort: LibrarySort::Alphabetical,
+            ..StagePrefs::default()
+        };
+        let json = serde_json::to_string(&prefs).expect("serialize");
+        assert!(json.contains("\"library_sort\":\"alphabetical\""));
+        let back: StagePrefs = serde_json::from_str(&json).expect("deserialize");
+        assert_eq!(back.editor_prefs().library_sort, LibrarySort::Alphabetical);
+    }
 
     fn headless_gpu() -> GpuContext {
         GpuContext::new_headless().expect("headless GPU required for tests")

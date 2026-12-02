@@ -40,6 +40,7 @@ jobs:
           # libpipewire-0.3-dev backs the default-on `screen-capture` feature:
           # libspa-sys resolves libpipewire-0.3 through pkg-config at build time,
           # so its absence fails the build outright.
+          ./scripts/ci/harden-apt.sh
           sudo add-apt-repository -y universe
           sudo apt-get update
           sudo apt-get install -y \

@@ -75,7 +75,7 @@ crossbeam-channel = "0.5.15"
 # Default features off: Varda uses neither libavdevice nor libavfilter, and they
 # pull in dozens of host libraries (SDL2, JACK, OpenAL, Flite). `format` is needed
 # for every stream protocol.
-ffmpeg-next = { version = "9.0.0", default-features = false, features = [
+ffmpeg-next = { version = "9.1.0", default-features = false, features = [
     "codec",
     "format",
     "software-resampling",
@@ -97,7 +97,6 @@ axum = { version = "0.8.9", features = ["ws"] }
 tower-http = { version = "0.6.10", features = ["cors", "fs"] }
 futures-util = "0.3.32"
 libloading = "0.9.0"
-futures-lite = "2.6.1"
 uuid = { version = "1.23.1", features = ["v4"] }
 json-patch = "4.2.0"
 utoipa = { version = "5.5.0", features = ["axum_extras"] }
@@ -116,7 +115,7 @@ dirs = "6.0.0"
 arc-swap = "1.9.1"
 # ONNX Runtime links statically through ort's default `download-binaries`
 # feature (CPU build), so there is no dylib to ship.
-ort = { version = "2.0.0-rc.12", optional = true }
+ort = { version = "2.0.0-rc.15", optional = true }
 ndarray = { version = "0.17.2", optional = true }
 servo = { version = "0.1.0", optional = true }
 url = { version = "2.5", optional = true }
@@ -128,7 +127,6 @@ freenectrs = { version = "0.1.0", optional = true }
 # Test scratch workspaces (src/testing.rs). Listed here too so the helper is
 # available to integration tests through the `test-fixtures` feature.
 tempfile = { version = "3.27.0", optional = true }
-dashu-float = "0.6.0"
 
 # Syphon (macOS). Syphon.framework is loaded at runtime with libloading, so
 # these crates are its only build-time dependencies.
@@ -344,22 +342,3 @@ strip = "symbols"
 lto = false
 codegen-units = 16
 
-[profile.bench.package.dashu-float]
-opt-level = 3
-
-[profile.bench.package.dashu-int]
-opt-level = 3
-
-[profile.bench.package.dashu-base]
-opt-level = 3
-
-# The deep-zoom bignum math is unusably slow unoptimized; optimize only these
-# crates so Varda itself stays debuggable.
-[profile.dev.package.dashu-float]
-opt-level = 3
-
-[profile.dev.package.dashu-int]
-opt-level = 3
-
-[profile.dev.package.dashu-base]
-opt-level = 3

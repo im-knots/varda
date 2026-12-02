@@ -3,19 +3,33 @@
 //! sink around different managers.
 
 use super::{
-    ControlSpec, ControlValue, FramePath, OutputSinkInstance, OutputSinkProvider, ParamEffect,
-    Presentation, SinkConfig, SinkEnv, SinkFrame, SinkQuery,
+    ControlSpec, ControlValue, FinishTarget, FramePath, OutputSinkInstance, OutputSinkProvider,
+    ParamEffect, Presentation, SinkConfig, SinkEnv, SinkFrame, SinkQuery, storage_formats,
 };
 use crate::delivery::presentation::modes_for;
 use crate::engine::value::render::{PresentationRequest, ResolvedPresentation};
 use crate::renderer::context::GpuContext;
-use crate::source::{ControlError, expect_text};
+use crate::source::{ControlError, Services, expect_text};
 use anyhow::Result;
 use std::sync::LazyLock;
 
 /// A manager that publishes textures under a name.
 pub trait ShareSender: 'static {
     fn is_available(&self) -> bool;
+
+    /// The texture the output's final pass draws for `name`, for a protocol
+    /// with a [`ShareOutput::finish_format`].
+    fn finish_target(
+        &mut self,
+        _gpu: &GpuContext,
+        _name: &str,
+        _width: u32,
+        _height: u32,
+    ) -> FinishTarget {
+        FinishTarget::Own
+    }
+
+    /// Send the submitted frame. `view` is what the final pass drew.
     fn publish(
         &mut self,
         gpu: &GpuContext,
@@ -35,6 +49,9 @@ pub struct ShareOutput {
     pub name_field: &'static str,
     pub unavailable: &'static str,
     pub presentation: fn(PresentationRequest) -> ResolvedPresentation,
+    /// The format of the texture the manager supplies for the final pass, or
+    /// `None` when the output finishes into a texture of its own.
+    pub finish_format: Option<wgpu::TextureFormat>,
 }
 
 static NAME_PARAMS: LazyLock<Vec<ControlSpec>> =
@@ -135,6 +152,32 @@ impl<M: ShareSender> OutputSinkInstance for ShareSink<M> {
             resolved: (self.output.presentation)(request),
             modes: modes_for(self.output.presentation),
         })
+    }
+
+    fn target_format(&self, resolved: &ResolvedPresentation) -> wgpu::TextureFormat {
+        self.output
+            .finish_format
+            .unwrap_or_else(|| storage_formats(resolved).0)
+    }
+
+    fn supplies_finish_target(&self) -> bool {
+        self.output.finish_format.is_some()
+    }
+
+    fn finish_target(
+        &mut self,
+        gpu: &GpuContext,
+        services: &mut Services,
+        (width, height): (u32, u32),
+    ) -> FinishTarget {
+        if self.output.finish_format.is_none() {
+            return FinishTarget::Own;
+        }
+        services
+            .get_mut::<M>()
+            .map_or(FinishTarget::Skip, |manager| {
+                manager.finish_target(gpu, &self.name, width, height)
+            })
     }
 
     fn publish(&mut self, frame: &mut SinkFrame) -> std::result::Result<(), String> {

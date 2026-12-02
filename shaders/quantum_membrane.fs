@@ -2,7 +2,7 @@
     "DESCRIPTION": "Quantum Membrane - Rolling wave-mesh terrain with rainbow grid flyover",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative", "3D"],
+    "CATEGORIES": ["Generator", "3D Worlds", "3D"],
     "INPUTS": [
         {"NAME": "zoom", "TYPE": "float", "GROUP": "Camera", "DEFAULT": 1.5, "MIN": 0.3, "MAX": 5.0, "LABEL": "Zoom"},
         {"NAME": "cam_x", "TYPE": "float", "GROUP": "Camera", "DEFAULT": 0.0, "MIN": -3.14159, "MAX": 3.14159, "LABEL": "Camera X"},

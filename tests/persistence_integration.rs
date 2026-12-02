@@ -782,6 +782,7 @@ fn some_editor_prefs() -> EditorPrefs {
         snap: false,
         library_panel_open: true,
         dome_mode_active: true,
+        library_sort: varda::engine::value::editor::LibrarySort::Alphabetical,
         ..EditorPrefs::default()
     }
 }

@@ -2,7 +2,7 @@
     "DESCRIPTION": "Procedural noise generator - simplex-style animated noise",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative"],
+    "CATEGORIES": ["Generator", "Noise & Flow"],
     "INPUTS": [
         {"NAME": "scale", "TYPE": "float", "DEFAULT": 4.0, "MIN": 0.5, "MAX": 20.0, "LABEL": "Scale"},
         {"NAME": "octaves", "TYPE": "float", "DEFAULT": 4.0, "MIN": 1.0, "MAX": 8.0, "LABEL": "Octaves"},

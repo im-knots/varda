@@ -83,6 +83,18 @@ pub fn project_stage(state: &EngineState) -> StageResponse {
 pub struct ShaderEntry {
     pub name: String,
     pub index: usize,
+    /// Description, credit, version, library group and tags.
+    pub info: crate::engine::value::provider::ShaderInfo,
+}
+
+impl From<&crate::engine::types::ShaderListing> for ShaderEntry {
+    fn from(listing: &crate::engine::types::ShaderListing) -> Self {
+        Self {
+            name: listing.name.clone(),
+            index: listing.index,
+            info: (*listing.info).clone(),
+        }
+    }
 }
 
 #[derive(Serialize, ToSchema)]
@@ -265,8 +277,12 @@ pub(crate) mod tests {
                 }],
             },
             registry: RegistrySnapshot {
-                generators: vec![("Sine".into(), 0)],
-                filters: vec![("Blur".into(), 0)],
+                generators: std::sync::Arc::new(vec![crate::engine::types::ShaderListing::bare(
+                    "Sine", 0,
+                )]),
+                filters: std::sync::Arc::new(vec![crate::engine::types::ShaderListing::bare(
+                    "Blur", 0,
+                )]),
                 shader_count: 2,
             },
             midi: MidiSnapshot {

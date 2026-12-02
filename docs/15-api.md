@@ -674,8 +674,8 @@ ordinals and sequence step indices.
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/api/library/cameras` | Camera devices discovered by the last scan, as name and device id. |
-| `GET` | `/api/library/effects` | Effect (filter) shaders available in the registry, with their registry indices. |
-| `GET` | `/api/library/generators` | Generator shaders available in the registry, with their registry indices. |
+| `GET` | `/api/library/effects` | Effect (filter) shaders in library order, with registry indices and `info` (group, tags, description, credit, version). |
+| `GET` | `/api/library/generators` | Generator shaders in library order, with registry indices and `info` (group, tags, description, credit, version). |
 | `GET` | `/api/library/monitors` | Connected monitors available as output displays, with name, index, and pixel size. |
 | `GET` | `/api/library/transitions` | Names of the transition shaders the crossfader can use. |
 

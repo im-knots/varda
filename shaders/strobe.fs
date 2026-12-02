@@ -2,7 +2,7 @@
     "DESCRIPTION": "Strobe - flash to solid color on beat or timer",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Filter", "Stylize"],
+    "CATEGORIES": ["Filter", "Time"],
     "INPUTS": [
         {"NAME": "inputImage", "TYPE": "image"},
         {"NAME": "strobe_rate", "LABEL": "Rate (Hz)", "TYPE": "float", "DEFAULT": 4.0, "MIN": 0.5, "MAX": 30.0},

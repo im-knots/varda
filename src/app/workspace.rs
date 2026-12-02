@@ -586,8 +586,7 @@ impl VardaApp {
             .input
             .midi_devices
             .as_ref()
-            .map(|m| m.devices.values().map(|d| (d.id, d.name.clone())).collect())
-            .unwrap_or_default();
+            .map_or_default(|m| m.devices.values().map(|d| (d.id, d.name.clone())).collect());
 
         let warnings = self.input.timecode.apply_config(
             config,
@@ -1042,6 +1041,7 @@ mod tests {
         app.session.editor_prefs = EditorPrefs {
             stage_editor_open: true,
             library_panel_open: true,
+            library_sort: crate::engine::value::editor::LibrarySort::Alphabetical,
             ..Default::default()
         };
         app.save_workspace().expect("save workspace");
@@ -1054,6 +1054,10 @@ mod tests {
         let loaded = loaded.editor_prefs.expect("should return editor prefs");
         assert!(loaded.stage_editor_open);
         assert!(loaded.library_panel_open);
+        assert_eq!(
+            loaded.library_sort,
+            crate::engine::value::editor::LibrarySort::Alphabetical
+        );
     }
 
     /// Saving without GUI editor prefs keeps the ones loaded from disk.

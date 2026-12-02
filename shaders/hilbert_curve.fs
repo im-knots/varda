@@ -2,7 +2,7 @@
     "DESCRIPTION": "Hilbert curve - space-filling fractal growing outward from center",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative"],
+    "CATEGORIES": ["Generator", "Pattern"],
     "INPUTS": [
         {"NAME": "iterations", "TYPE": "float", "DEFAULT": 5.0, "MIN": 1.0, "MAX": 7.0, "LABEL": "Iterations"},
         {"NAME": "line_width", "TYPE": "float", "DEFAULT": 0.012, "MIN": 0.002, "MAX": 0.05, "LABEL": "Line Width"},

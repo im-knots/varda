@@ -2,7 +2,7 @@
     "DESCRIPTION": "Dark Matter - real gravity on two million particles: a periodic particle-mesh simulation of the cosmic web, from a smooth early universe to filaments, walls and voids, drawn as a mass sheet through a drifting slab",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative", "Simulation"],
+    "CATEGORIES": ["Generator", "Space", "Simulation"],
     "TYPE": "compute",
     "COMPUTE": {
         "WORKGROUP_SIZE": [16, 16, 1],

@@ -2,7 +2,7 @@
     "DESCRIPTION": "Truchet + Kaleidoscope - layered truchet patterns viewed through a smoothly-animated kaleidoscope tunnel with color modes and geometry controls",
     "CREDIT": "Varda VJ (ported from mrange's 'Truchet + Kaleidoscope FTW', CC0)",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative"],
+    "CATEGORIES": ["Generator", "Pattern"],
     "INPUTS": [
         {"NAME": "speed",          "TYPE": "float", "DEFAULT": 1.0,  "MIN": 0.0, "MAX": 3.0,   "LABEL": "Speed"},
         {"NAME": "rotation_speed", "TYPE": "float", "GROUP": "Camera", "DEFAULT": 1.0,  "MIN": 0.0, "MAX": 3.0,   "LABEL": "Rotation Speed"},

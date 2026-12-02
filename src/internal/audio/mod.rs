@@ -522,27 +522,25 @@ impl AudioManager {
     /// Scans capture devices and caches the default.
     pub fn scan_devices(&mut self) {
         let host = cpal::default_host();
-        self.devices = capture_devices(&host)
-            .map(|devs| {
-                devs.iter()
-                    .enumerate()
-                    .map(|(i, d)| {
-                        let name = d.device.description().map_or_else(
-                            |_| format!("Audio Input {i}"),
-                            |desc| desc.name().to_string(),
-                        );
-                        AudioDeviceInfo {
-                            id: i as AudioSourceId,
-                            name: if d.loopback {
-                                loopback_name(&name)
-                            } else {
-                                name
-                            },
-                        }
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
+        self.devices = capture_devices(&host).map_or_default(|devs| {
+            devs.iter()
+                .enumerate()
+                .map(|(i, d)| {
+                    let name = d.device.description().map_or_else(
+                        |_| format!("Audio Input {i}"),
+                        |desc| desc.name().to_string(),
+                    );
+                    AudioDeviceInfo {
+                        id: i as AudioSourceId,
+                        name: if d.loopback {
+                            loopback_name(&name)
+                        } else {
+                            name
+                        },
+                    }
+                })
+                .collect()
+        });
         // Match the OS default by name, so the user's mic/interface wins over a
         // silent BlackHole loopback that enumerates first. Done here, off the
         // per-frame path.
@@ -864,105 +862,6 @@ impl AudioManager {
         )?;
 
         Ok(stream)
-    }
-}
-
-/// Textures for ISF audio inputs.
-pub struct AudioTextures {
-    /// ISF "audio" input.
-    pub waveform_texture: wgpu::Texture,
-    pub waveform_view: wgpu::TextureView,
-
-    /// ISF "audioFFT" input.
-    pub fft_texture: wgpu::Texture,
-    pub fft_view: wgpu::TextureView,
-}
-
-impl AudioTextures {
-    pub fn new(device: &wgpu::Device) -> Self {
-        // 1D-like textures: width = buffer size, height = 1.
-        let waveform_texture = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("Audio Waveform Texture"),
-            size: wgpu::Extent3d {
-                width: AUDIO_BUFFER_SIZE as u32,
-                height: 1,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::R32Float,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-            view_formats: &[],
-        });
-
-        let fft_texture = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("Audio FFT Texture"),
-            size: wgpu::Extent3d {
-                width: (FFT_SIZE / 2) as u32,
-                height: 1,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::R32Float,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-            view_formats: &[],
-        });
-
-        let waveform_view = waveform_texture.create_view(&wgpu::TextureViewDescriptor::default());
-        let fft_view = fft_texture.create_view(&wgpu::TextureViewDescriptor::default());
-
-        Self {
-            waveform_texture,
-            waveform_view,
-            fft_texture,
-            fft_view,
-        }
-    }
-
-    /// Uploads new audio data to the textures.
-    pub fn update(&self, queue: &wgpu::Queue, audio_data: &AudioData) {
-        queue.write_texture(
-            wgpu::TexelCopyTextureInfo {
-                texture: &self.waveform_texture,
-                mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            },
-            bytemuck::cast_slice(&audio_data.waveform),
-            wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(AUDIO_BUFFER_SIZE as u32 * 4),
-                rows_per_image: None,
-            },
-            wgpu::Extent3d {
-                width: AUDIO_BUFFER_SIZE as u32,
-                height: 1,
-                depth_or_array_layers: 1,
-            },
-        );
-
-        queue.write_texture(
-            wgpu::TexelCopyTextureInfo {
-                texture: &self.fft_texture,
-                mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            },
-            bytemuck::cast_slice(&audio_data.fft),
-            wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some((FFT_SIZE / 2) as u32 * 4),
-                rows_per_image: None,
-            },
-            wgpu::Extent3d {
-                width: (FFT_SIZE / 2) as u32,
-                height: 1,
-                depth_or_array_layers: 1,
-            },
-        );
     }
 }
 

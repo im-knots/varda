@@ -2,7 +2,7 @@
     "DESCRIPTION": "Solid color fill generator",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator"],
+    "CATEGORIES": ["Generator", "Basic"],
     "INPUTS": [
         {"NAME": "color", "TYPE": "color", "DEFAULT": [1.0, 0.0, 0.5, 1.0], "LABEL": "Color"}
     ]

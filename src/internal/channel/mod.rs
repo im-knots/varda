@@ -886,11 +886,22 @@ impl Channel {
             kinds.push(LayerKind::OwnPass);
         }
 
+        // The effect chain alternates between the two textures. With an odd number of effects
+        // the decks composite into the other one, so the last effect lands in the composite and
+        // nothing is copied back.
+        let active_effects = self.effects.iter().filter(|e| e.is_active()).count();
+        let composite = (&self.composite_texture, &self.composite_view);
+        let ping = (&self.effect_ping_texture, &self.effect_ping_view);
+        let (decks_target, decks_scratch) = if active_effects % 2 == 1 {
+            (ping, composite)
+        } else {
+            (composite, ping)
+        };
         let mut stack = LayerStack::new(
             &self.fold_pipeline,
             &context.device,
-            (&self.composite_texture, &self.composite_view),
-            (&self.effect_ping_texture, &self.effect_ping_view),
+            decks_target,
+            decks_scratch,
             kinds.iter().copied(),
             wgpu::Color::TRANSPARENT,
         );
@@ -941,7 +952,7 @@ impl Channel {
         }
         let composite_submit_us = t_composite_submit.elapsed().as_micros();
 
-        // If no decks, clear the composite texture to transparent
+        // If no decks, clear the decks' target to transparent
         if deck_composite_info.is_empty() {
             let mut encoder =
                 context
@@ -953,7 +964,7 @@ impl Channel {
                 let _render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: Some("Channel Clear Pass"),
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                        view: &self.composite_view,
+                        view: decks_target.1,
                         resolve_target: None,
                         ops: wgpu::Operations {
                             load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
@@ -987,7 +998,7 @@ impl Channel {
                 [0.0; 4],
             );
 
-            let mut read_from_composite = true;
+            let mut read_from_composite = active_effects % 2 == 0;
             let mut fx_cmd_buffers: Vec<wgpu::CommandBuffer> = Vec::new();
 
             for (eff_idx, effect) in self.effects.iter_mut().enumerate() {
@@ -1017,7 +1028,7 @@ impl Channel {
                 read_from_composite = !read_from_composite;
             }
 
-            // If result is in ping texture, copy back to composite
+            // Only a skipped effect leaves the result in the ping texture.
             if !read_from_composite {
                 let mut encoder =
                     context

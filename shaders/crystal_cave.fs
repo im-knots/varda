@@ -2,7 +2,7 @@
     "DESCRIPTION": "Crystal Cave - fly through a 3D cave filled with growing crystal formations",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative", "3D"],
+    "CATEGORIES": ["Generator", "3D Worlds", "3D"],
     "INPUTS": [
         {"NAME": "zoom", "TYPE": "float", "GROUP": "Camera", "DEFAULT": 1.0, "MIN": 0.3, "MAX": 3.0, "LABEL": "Zoom"},
         {"NAME": "fly_speed", "TYPE": "float", "DEFAULT": 0.4, "MIN": 0.0, "MAX": 2.0, "LABEL": "Fly Speed"},

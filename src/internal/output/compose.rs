@@ -1,7 +1,9 @@
 //! One output: its picture settings, its sink, and the single path every
 //! output composes through.
 
-use super::{Delivered, FramePath, OutputSinkInstance, SinkFrame, SinkQuery, storage_formats};
+use super::{
+    Delivered, FinishTarget, FramePath, OutputSinkInstance, SinkFrame, SinkQuery, storage_formats,
+};
 use crate::engine::value::render::{
     AlphaMode, CalibrationMode, EdgeBlendConfig, EdgeBlendMode, ModeAvailability, OutputRotation,
     PresentationPixelFormat, PresentationRequest, ResolvedPresentation, TonemapMode, Unassigned,
@@ -78,8 +80,9 @@ struct Resources {
     blend_source: Target,
     /// The composed picture, before the final pass. The UI preview reads it.
     composed: Target,
-    /// The finished picture: a window shows it, every other sink sends it.
-    delivered: Target,
+    /// The finished picture: a window shows it, most other sinks send it.
+    /// `None` when the sink supplies the texture the final pass draws.
+    delivered: Option<Target>,
     readback: Option<ReadbackBuffer>,
     polygon: PolygonBlitPipeline,
     edge_blend: EdgeBlendPipeline,
@@ -196,13 +199,15 @@ impl Output {
         let intermediate_usage =
             wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING;
         let path = sink.frame_path();
-        let delivered = Target::new(
-            device,
-            size,
-            target_format,
-            intermediate_usage | wgpu::TextureUsages::COPY_SRC,
-            "Output Delivered",
-        );
+        let delivered = (!sink.supplies_finish_target()).then(|| {
+            Target::new(
+                device,
+                size,
+                target_format,
+                intermediate_usage | wgpu::TextureUsages::COPY_SRC,
+                "Output Delivered",
+            )
+        });
         let readback = (path == FramePath::Readback).then(|| {
             ReadbackBuffer::new_with_contract(
                 device,
@@ -393,6 +398,7 @@ impl Output {
             return RenderedFrame::Skipped;
         }
         let path = self.sink.frame_path();
+        let sink_target = self.sink.finish_target(gpu, services, self.size);
         let mut encoder = gpu
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -401,7 +407,12 @@ impl Output {
         let use_edge_blend =
             self.edge_blend_mode == EdgeBlendMode::Manual && self.edge_blend.any_enabled();
         let res = &self.resources;
-        let target_view = &res.delivered.view;
+        // Views are handles, so the clone is a reference count.
+        let target_view = match (sink_target, &res.delivered) {
+            (FinishTarget::Sink(view), _) => Some(view),
+            (FinishTarget::Own, Some(delivered)) => Some(delivered.view.clone()),
+            (FinishTarget::Own, None) | (FinishTarget::Skip, _) => None,
+        };
 
         // A whole-output picture on a non-window sink with nothing to blend is
         // one pass straight into the delivered texture.
@@ -465,38 +476,64 @@ impl Output {
         };
         self.composed_last_frame = direct.is_none();
 
-        res.finish.set_presentation(
-            &gpu.queue,
-            self.rotation.index(),
+        // With nowhere to finish into, the composed picture still reaches the
+        // preview.
+        let Some(target_view) = target_view else {
+            if self.composed_last_frame {
+                gpu.submit(std::iter::once(encoder.finish()));
+            }
+            return RenderedFrame::Skipped;
+        };
+
+        Self::finish(
+            gpu,
+            &mut encoder,
+            res,
+            self.rotation,
             &self.resolved_presentation,
+            finish_source,
+            &target_view,
         );
-        let bind_group = res.finish.create_bind_group(&gpu.device, finish_source);
-        {
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("Output Finish"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: target_view,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                        store: wgpu::StoreOp::Store,
-                    },
-                    depth_slice: None,
-                })],
-                depth_stencil_attachment: None,
-                timestamp_writes: None,
-                occlusion_query_set: None,
-                multiview_mask: None,
-            });
-            res.finish.render(&mut pass, &bind_group);
-        }
 
         if path == FramePath::Present {
             gpu.submit(std::iter::once(encoder.finish()));
-            self.sink.show(target_view);
+            self.sink.show(&target_view);
             return RenderedFrame::Done;
         }
-        self.deliver(gpu, services, encoder, fps)
+        self.deliver(gpu, services, encoder, fps, &target_view)
+    }
+
+    /// Record the final pass: `source` into `target`, rotated and encoded for
+    /// the presentation.
+    fn finish(
+        gpu: &GpuContext,
+        encoder: &mut wgpu::CommandEncoder,
+        res: &Resources,
+        rotation: OutputRotation,
+        presentation: &ResolvedPresentation,
+        source: &wgpu::TextureView,
+        target: &wgpu::TextureView,
+    ) {
+        res.finish
+            .set_presentation(&gpu.queue, rotation.index(), presentation);
+        let bind_group = res.finish.create_bind_group(&gpu.device, source);
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("Output Finish"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: target,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                    store: wgpu::StoreOp::Store,
+                },
+                depth_slice: None,
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        res.finish.render(&mut pass, &bind_group);
     }
 
     /// Hand the finished texture on, for every sink but a window.
@@ -506,9 +543,9 @@ impl Output {
         services: &mut Services,
         mut encoder: wgpu::CommandEncoder,
         fps: u32,
+        finished: &wgpu::TextureView,
     ) -> RenderedFrame {
         let path = self.sink.frame_path();
-        let delivered = &self.resources.delivered;
         let (width, height) = self.size;
         let request = self.presentation_request;
 
@@ -516,7 +553,7 @@ impl Output {
             let mut frame = SinkFrame {
                 gpu,
                 services,
-                view: &delivered.view,
+                view: finished,
                 width,
                 height,
                 request,
@@ -527,7 +564,10 @@ impl Output {
                 return RenderedFrame::Stop(error);
             }
         }
-        if let Some(readback) = self.resources.readback.as_mut() {
+        if let (Some(readback), Some(delivered)) = (
+            self.resources.readback.as_mut(),
+            self.resources.delivered.as_ref(),
+        ) {
             readback.begin_readback(&mut encoder, &delivered.texture);
         }
 
@@ -544,7 +584,7 @@ impl Output {
                 }
             }
             if let Some(meter) = self.light_meter.as_mut() {
-                meter.measure(&gpu.device, &mut encoder, &delivered.view, width, height);
+                meter.measure(&gpu.device, &mut encoder, finished, width, height);
             }
         } else if self.light_meter.is_some() {
             self.light_meter = None;
@@ -555,7 +595,7 @@ impl Output {
             let mut frame = SinkFrame {
                 gpu,
                 services,
-                view: &delivered.view,
+                view: finished,
                 width,
                 height,
                 request,
@@ -686,7 +726,7 @@ mod tests {
     use crate::engine::value::render::{ModeAvailability, OutputRotation};
     use crate::output::{Presentation, SinkConfig};
     use crate::renderer::ReadbackFrame;
-    use std::cell::RefCell;
+    use std::cell::{Cell, RefCell};
     use std::rc::Rc;
 
     /// A sink that keeps every frame it is handed.
@@ -760,6 +800,65 @@ mod tests {
         }
         fn show(&mut self, frame: &wgpu::TextureView) {
             self.0.borrow_mut().push(frame.clone());
+        }
+        fn as_any(&self) -> &dyn std::any::Any {
+            self
+        }
+        fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
+            self
+        }
+    }
+
+    /// A sharing-type sink that supplies the texture the final pass draws,
+    /// unless told to refuse the frame.
+    struct Supplied {
+        target: Rc<Target>,
+        refuse: Rc<Cell<bool>>,
+        published: Rc<RefCell<Vec<wgpu::TextureView>>>,
+    }
+
+    impl OutputSinkInstance for Supplied {
+        fn sink_type(&self) -> &'static str {
+            "supplied"
+        }
+        fn label(&self) -> String {
+            "supplied".into()
+        }
+        fn config(&self) -> SinkConfig {
+            SinkConfig::new("supplied")
+        }
+        fn frame_path(&self) -> FramePath {
+            FramePath::Gpu
+        }
+        fn configure(
+            &mut self,
+            _gpu: &GpuContext,
+            _query: &SinkQuery,
+            request: PresentationRequest,
+        ) -> Result<Presentation> {
+            Ok(Presentation {
+                resolved: crate::delivery::presentation::resolve_eight_bit_sdr(request, "test"),
+                modes: Vec::<ModeAvailability>::new(),
+            })
+        }
+        fn supplies_finish_target(&self) -> bool {
+            true
+        }
+        fn finish_target(
+            &mut self,
+            _gpu: &GpuContext,
+            _services: &mut Services,
+            _size: (u32, u32),
+        ) -> FinishTarget {
+            if self.refuse.get() {
+                FinishTarget::Skip
+            } else {
+                FinishTarget::Sink(self.target.view.clone())
+            }
+        }
+        fn publish(&mut self, frame: &mut SinkFrame) -> std::result::Result<(), String> {
+            self.published.borrow_mut().push(frame.view.clone());
+            Ok(())
         }
         fn as_any(&self) -> &dyn std::any::Any {
             self
@@ -940,14 +1039,102 @@ mod tests {
         );
 
         assert_eq!(frame, RenderedFrame::Done);
-        assert_eq!(*shown.borrow(), [output.resources.delivered.view.clone()]);
+        let finished = output.resources.delivered.as_ref().expect("own texture");
+        assert_eq!(
+            shown.borrow().as_slice(),
+            std::slice::from_ref(&finished.view)
+        );
         // Read without another render: the picture is there only if render
         // submitted before showing. Dither moves a channel by at most one code.
         let source = quadrant_bytes();
-        let delivered = crate::testing::read_rgba8(&gpu, &output.resources.delivered.texture);
+        let delivered = crate::testing::read_rgba8(&gpu, &finished.texture);
         for (got, want) in delivered.iter().zip(&source) {
             assert!(got.abs_diff(*want) <= 1, "{delivered:?} against {source:?}");
         }
+    }
+
+    /// A sink that supplies its own texture gets the finished picture drawn
+    /// straight into it, and the output keeps no texture of its own. When the
+    /// sink refuses a frame the output still composes, so its preview stays
+    /// live, and hands the sink nothing.
+    #[test]
+    fn a_sink_that_supplies_its_texture_is_finished_into() {
+        let Some(gpu) = crate::testing::headless_gpu() else {
+            return;
+        };
+        let picture = quadrants(&gpu);
+        let target = Rc::new(Target::new(
+            &gpu.device,
+            (SIZE, SIZE),
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+            wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            "Test Sink Texture",
+        ));
+        let refuse = Rc::new(Cell::new(false));
+        let published = Rc::new(RefCell::new(Vec::new()));
+        let mut output = Output::new(
+            &gpu,
+            &Services::new(),
+            "o1".into(),
+            "Supplied".into(),
+            Box::new(Supplied {
+                target: Rc::clone(&target),
+                refuse: Rc::clone(&refuse),
+                published: Rc::clone(&published),
+            }),
+            (SIZE, SIZE),
+        )
+        .expect("output");
+        output.active = true;
+        assert!(output.resources.delivered.is_none());
+
+        let whole = || Content::Picture {
+            view: &picture.view,
+            fit_aspect: None,
+        };
+        let mut services = Services::new();
+        assert_eq!(
+            output.render(&gpu, &mut services, whole(), 60),
+            RenderedFrame::Done
+        );
+        assert_eq!(
+            published.borrow().as_slice(),
+            std::slice::from_ref(&target.view)
+        );
+        let source = quadrant_bytes();
+        let finished = crate::testing::read_rgba8(&gpu, &target.texture);
+        for (got, want) in finished.iter().zip(&source) {
+            assert!(got.abs_diff(*want) <= 1, "{finished:?} against {source:?}");
+        }
+
+        refuse.set(true);
+        assert_eq!(
+            output.render(&gpu, &mut services, whole(), 60),
+            RenderedFrame::Skipped
+        );
+        let vertices = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
+        let surfaces = [SurfaceRenderInfo {
+            uuid: "s1",
+            content_view: &picture.view,
+            vertices: &vertices,
+            extra_contours: &[],
+            bounding_box: [0.0, 0.0, 1.0, 1.0],
+            uv_scale: [1.0, 1.0],
+            uv_offset: [0.0, 0.0],
+            warp_mode: None,
+            overlap_zones: crate::renderer::edge_blend::SurfaceOverlapZones::default(),
+            hole_uv_contours: Vec::new(),
+        }];
+        assert_eq!(
+            output.render(&gpu, &mut services, Content::Surfaces(&surfaces), 60),
+            RenderedFrame::Skipped
+        );
+        assert!(
+            output.preview_view().is_some(),
+            "a refused frame still composes its preview"
+        );
+        assert_eq!(published.borrow().len(), 1, "nothing was handed on");
+        assert!(gpu.errors.take_faults().is_empty());
     }
 
     /// A startable sink draws only while it runs.

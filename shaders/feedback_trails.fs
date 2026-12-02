@@ -1,7 +1,7 @@
 /*{
     "DESCRIPTION": "Psychedelic trails effect — like waving your hand in front of your face on psychedelics. Moving things leave ghostly color-shifted trails that linger and fade. Static parts stay clean.",
     "CREDIT": "Varda VJ",
-    "CATEGORIES": ["Filter", "Feedback"],
+    "CATEGORIES": ["Filter", "Time"],
     "INPUTS": [
         { "NAME": "inputImage", "TYPE": "image" },
         { "NAME": "trail_length",    "TYPE": "float", "DEFAULT": 0.92, "MIN": 0.0, "MAX": 0.99, "LABEL": "Trail Length" },

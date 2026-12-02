@@ -171,8 +171,7 @@ impl DeckSourceProvider for StreamProvider {
                 let mode = entry.mode.as_deref().map(|m| {
                     let mut c = m.chars();
                     c.next()
-                        .map(|f| f.to_uppercase().collect::<String>() + c.as_str())
-                        .unwrap_or_default()
+                        .map_or_default(|f| f.to_uppercase().collect::<String>() + c.as_str())
                 });
                 let label = match (self.kind, &mode) {
                     (StreamKind::Rtmp, Some(mode)) => {

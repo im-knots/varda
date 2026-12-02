@@ -2,7 +2,7 @@
     "DESCRIPTION": "VHS/CRT - retro video distortion with tracking errors",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Filter", "Stylize", "Glitch"],
+    "CATEGORIES": ["Filter", "Retro", "Glitch"],
     "INPUTS": [
         {"NAME": "inputImage", "TYPE": "image"},
         {"NAME": "distortion", "LABEL": "Distortion", "TYPE": "float", "DEFAULT": 0.3, "MIN": 0.0, "MAX": 1.0},

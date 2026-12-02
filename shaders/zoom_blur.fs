@@ -2,7 +2,7 @@
     "DESCRIPTION": "Zoom Blur - radial blur from center point",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Filter", "Distort", "Blur"],
+    "CATEGORIES": ["Filter", "Blur", "Distort"],
     "INPUTS": [
         {"NAME": "inputImage", "TYPE": "image"},
         {"NAME": "blur_amount", "LABEL": "Amount", "TYPE": "float", "DEFAULT": 0.1, "MIN": 0.0, "MAX": 0.5},

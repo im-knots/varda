@@ -2,7 +2,7 @@
     "DESCRIPTION": "N-body black hole with 65536 persistent shell particles in 3D orbits, Schwarzschild geodesic lensing, analytical accretion disk streaks, Hawking glow. Screen-space particle rendering with gravitational ray tracing.",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative", "3D", "Simulation"],
+    "CATEGORIES": ["Generator", "Space", "3D", "Simulation"],
     "TYPE": "compute",
     "COMPUTE": {
         "WORKGROUP_SIZE": [256, 1, 1],

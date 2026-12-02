@@ -84,7 +84,7 @@ impl PlaybackModulationInbox {
     }
 
     pub fn take(&self) -> PlaybackModulation {
-        self.slot.lock().map(|g| *g).unwrap_or_default()
+        self.slot.lock().map_or_default(|g| *g)
     }
 }
 

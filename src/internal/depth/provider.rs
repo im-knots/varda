@@ -139,7 +139,7 @@ impl DeckSourceProvider for DepthSensorProvider {
             entries: query
                 .services
                 .get::<DepthSensorManager>()
-                .map(|depth| {
+                .map_or_default(|depth| {
                     depth
                         .devices()
                         .iter()
@@ -147,8 +147,7 @@ impl DeckSourceProvider for DepthSensorProvider {
                             LibraryEntry::new(d.name.clone(), DepthSensor::config_for(&d.name))
                         })
                         .collect()
-                })
-                .unwrap_or_default(),
+                }),
             rescan: true,
             ..LibrarySection::default()
         }

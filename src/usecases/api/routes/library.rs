@@ -8,7 +8,7 @@ use axum::response::IntoResponse;
 use crate::usecases::api::SharedState;
 use crate::usecases::api::projection::{CameraEntry, MonitorEntry, ShaderEntry, TransitionEntry};
 
-/// Generator shaders available in the registry, with their registry indices.
+/// Generator shaders in library order, with registry indices and `info` (group, tags, description, credit, version).
 #[utoipa::path(get, path = "/api/library/generators",
     responses((status = 200, body = Vec<ShaderEntry>), (status = 503, description = "Engine not yet initialized")),
     tag = "Library")]
@@ -18,10 +18,7 @@ pub async fn generators(State(state): State<SharedState>) -> impl IntoResponse {
             s.registry
                 .generators
                 .iter()
-                .map(|(name, idx)| ShaderEntry {
-                    name: name.clone(),
-                    index: *idx,
-                })
+                .map(ShaderEntry::from)
                 .collect::<Vec<_>>(),
         )
         .into_response(),
@@ -29,7 +26,7 @@ pub async fn generators(State(state): State<SharedState>) -> impl IntoResponse {
     }
 }
 
-/// Effect (filter) shaders available in the registry, with their registry indices.
+/// Effect (filter) shaders in library order, with registry indices and `info` (group, tags, description, credit, version).
 #[utoipa::path(get, path = "/api/library/effects",
     responses((status = 200, body = Vec<ShaderEntry>), (status = 503, description = "Engine not yet initialized")),
     tag = "Library")]
@@ -39,10 +36,7 @@ pub async fn effects(State(state): State<SharedState>) -> impl IntoResponse {
             s.registry
                 .filters
                 .iter()
-                .map(|(name, idx)| ShaderEntry {
-                    name: name.clone(),
-                    index: *idx,
-                })
+                .map(ShaderEntry::from)
                 .collect::<Vec<_>>(),
         )
         .into_response(),

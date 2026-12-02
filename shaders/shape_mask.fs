@@ -2,7 +2,7 @@
     "DESCRIPTION": "Shape Mask - mask area with selectable shape, position, size, feather, and fill color/opacity",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Filter", "Stylize"],
+    "CATEGORIES": ["Filter", "Key & Mask"],
     "INPUTS": [
         {"NAME": "inputImage", "TYPE": "image"},
         {"NAME": "shape", "LABEL": "Shape (0=Circle 1=Rect 2=Diamond 3=Star 4=Heart 5=Hex)", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 5.0},

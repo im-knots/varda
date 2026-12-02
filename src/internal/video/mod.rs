@@ -809,7 +809,7 @@ impl VideoDecodeHandle {
     }
 
     pub fn transport_sync(&self) -> DeckTransportSync {
-        self.transport_sync.lock().map(|g| *g).unwrap_or_default()
+        self.transport_sync.lock().map_or_default(|g| *g)
     }
 
     /// Stops or resumes decoding without changing the deck's play state.

@@ -2,7 +2,7 @@
     "DESCRIPTION": "Cube Subdivision - an animated cube recursively split into cuboid cells with random holes and raised faces, over a polar tiled floor, with depth of field and bloom",
     "CREDIT": "inspired by Cube Subdivision by Shane",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative", "3D"],
+    "CATEGORIES": ["Generator", "3D Worlds", "3D"],
     "INPUTS": [
         {"NAME": "speed", "LABEL": "Speed", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 3.0},
         {"NAME": "glow", "LABEL": "Glow", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 3.0},

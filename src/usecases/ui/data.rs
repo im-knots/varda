@@ -304,7 +304,8 @@ pub struct ChannelRenderStats {
 // Aggregate view model; its bools are unrelated engine states, not a state machine.
 #[allow(clippy::struct_excessive_bools)]
 pub struct UIData {
-    pub filters: Vec<(String, usize)>,
+    /// Effect shaders in library order.
+    pub filters: std::sync::Arc<Vec<crate::engine::types::ShaderListing>>,
     pub shader_count: usize,
     pub channels: Vec<ChannelUIInfo>,
     pub master_effect_info: Vec<EffectInfo>,
@@ -403,6 +404,8 @@ pub struct UIData {
     pub camera_detect_contours: Vec<DetectedContour>,
     /// Whether the library panel (left sidebar) is open.
     pub library_panel_open: bool,
+    /// How the library panel orders shaders.
+    pub library_sort: crate::engine::value::editor::LibrarySort,
     /// Whether the right panel (master output sidebar) is open.
     pub right_panel_open: bool,
     /// Stage editor grid size (normalized; 0.05 = 20 divisions).

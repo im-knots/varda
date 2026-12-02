@@ -2,7 +2,7 @@
     "DESCRIPTION": "Simple animated gradient (compute shader)",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator"],
+    "CATEGORIES": ["Generator", "Basic"],
     "TYPE": "compute",
     "COMPUTE": {
         "WORKGROUP_SIZE": [16, 16, 1],

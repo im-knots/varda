@@ -126,8 +126,7 @@ pub(super) fn render_modulation_section(ui: &mut egui::Ui, data: &UIData, action
                     let value_text = data
                         .modulation_current_values
                         .get(sid)
-                        .map(|v| format!(" ({v:.2})"))
-                        .unwrap_or_default();
+                        .map_or_default(|v| format!(" ({v:.2})"));
 
                     egui::Frame::default()
                         .inner_margin(4.0)

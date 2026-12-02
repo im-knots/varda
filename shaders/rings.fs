@@ -2,7 +2,7 @@
     "DESCRIPTION": "Concentric animated rings generator",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator"],
+    "CATEGORIES": ["Generator", "Basic"],
     "INPUTS": [
         {"NAME": "ring_count", "TYPE": "float", "DEFAULT": 8.0, "MIN": 1.0, "MAX": 32.0, "LABEL": "Ring Count"},
         {"NAME": "ring_width", "TYPE": "float", "DEFAULT": 0.4, "MIN": 0.05, "MAX": 1.0, "LABEL": "Ring Width"},

@@ -2,7 +2,7 @@
     "DESCRIPTION": "Motion Blur - directional blur along an angle",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Filter", "Distort", "Blur"],
+    "CATEGORIES": ["Filter", "Blur", "Distort"],
     "INPUTS": [
         {"NAME": "inputImage", "TYPE": "image"},
         {"NAME": "blur_amount", "LABEL": "Amount", "TYPE": "float", "DEFAULT": 0.02, "MIN": 0.0, "MAX": 0.1},

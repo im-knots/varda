@@ -2,7 +2,7 @@
     "DESCRIPTION": "Animated geometric lines generator",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator"],
+    "CATEGORIES": ["Generator", "Basic"],
     "INPUTS": [
         {"NAME": "line_count", "TYPE": "float", "DEFAULT": 12.0, "MIN": 1.0, "MAX": 64.0, "LABEL": "Line Count"},
         {"NAME": "line_width", "TYPE": "float", "DEFAULT": 0.02, "MIN": 0.001, "MAX": 0.1, "LABEL": "Line Width"},

@@ -57,14 +57,13 @@ impl DeckSourceProvider for CameraProvider {
             entries: query
                 .services
                 .get::<CameraManager>()
-                .map(|cameras| {
+                .map_or_default(|cameras| {
                     cameras
                         .devices()
                         .iter()
                         .map(|d| LibraryEntry::new(d.name.clone(), CameraFeed::config_for(&d.name)))
                         .collect()
-                })
-                .unwrap_or_default(),
+                }),
             rescan: true,
             ..LibrarySection::default()
         }

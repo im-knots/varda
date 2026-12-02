@@ -307,7 +307,7 @@ fn render_macro_value(
             macro_learn_overlay(ui, resp.rect, path, data, actions);
         }
         MacroKind::Button => {
-            let behavior = m.button.as_ref().map(|b| b.behavior).unwrap_or_default();
+            let behavior = m.button.as_ref().map_or_default(|b| b.behavior);
             let on = m.value > 0.5;
             let label = if on { "ON" } else { "OFF" };
             let fill = if on {
@@ -369,7 +369,7 @@ fn render_kind_selector(ui: &mut egui::Ui, m: &Macro, actions: &mut UIActions) {
 }
 
 fn render_button_behavior_selector(ui: &mut egui::Ui, m: &Macro, actions: &mut UIActions) {
-    let behavior = m.button.as_ref().map(|b| b.behavior).unwrap_or_default();
+    let behavior = m.button.as_ref().map_or_default(|b| b.behavior);
     egui::ComboBox::from_id_salt(("macro_btn_behavior", &m.uuid))
         .selected_text(behavior_label(behavior))
         .width(110.0)
@@ -612,11 +612,7 @@ fn render_trigger_editor(
     paths: &[(String, String)],
     actions: &mut UIActions,
 ) {
-    let triggers = m
-        .button
-        .as_ref()
-        .map(|b| b.trigger.clone())
-        .unwrap_or_default();
+    let triggers = m.button.as_ref().map_or_default(|b| b.trigger.clone());
 
     ui.label(egui::RichText::new("On press:").small());
 

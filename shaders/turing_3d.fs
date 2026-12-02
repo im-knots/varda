@@ -2,7 +2,7 @@
     "DESCRIPTION": "3D Turing Pattern - Ray marched volumetric reaction-diffusion",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "3D"],
+    "CATEGORIES": ["Generator", "Simulation", "3D"],
     "INPUTS": [
         {"NAME": "rotation_speed", "TYPE": "float", "DEFAULT": 0.2, "MIN": 0.0, "MAX": 1.0, "LABEL": "Rotation Speed"},
         {"NAME": "zoom", "TYPE": "float", "DEFAULT": 0.5, "MIN": 0.1, "MAX": 2.0, "LABEL": "Zoom"},

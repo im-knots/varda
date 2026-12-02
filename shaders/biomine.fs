@@ -2,7 +2,7 @@
     "DESCRIPTION": "Biomine - raymarched biotube lattice (gyroid surfaces) pumping fluid through a mine tunnel, with cellular bump mapping and fake reflective/refractive fluid glow",
     "CREDIT": "Varda VJ (ported from Shane's 'Biomine', https://www.shadertoy.com/view/4lyGzR)",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator", "Generative"],
+    "CATEGORIES": ["Generator", "3D Worlds"],
     "INPUTS": [
         {"NAME": "speed", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 3.0, "LABEL": "Speed"},
         {"NAME": "fov", "TYPE": "float", "DEFAULT": 1.5708, "MIN": 0.5, "MAX": 2.5, "LABEL": "FOV"},

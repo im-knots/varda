@@ -3252,8 +3252,7 @@ fn removing_a_lane_takes_its_curves_with_it() {
 fn arranged_decks(app: &mut VardaApp) -> Vec<String> {
     app.build_engine_state()
         .arrangement
-        .map(|a| a.config.lanes.iter().map(|l| l.deck_uuid.clone()).collect())
-        .unwrap_or_default()
+        .map_or_default(|a| a.config.lanes.iter().map(|l| l.deck_uuid.clone()).collect())
 }
 
 fn source_count(app: &mut VardaApp) -> usize {
@@ -3505,16 +3504,13 @@ fn a_route_write_to_an_unknown_path_holds_nothing() {
 // ── Cue points ───────────────────────────────────────────────────────
 
 fn cues(app: &mut VardaApp) -> Vec<(String, f64)> {
-    app.build_engine_state()
-        .arrangement
-        .map(|a| {
-            a.config
-                .cues
-                .iter()
-                .map(|c| (c.name.clone(), c.at))
-                .collect()
-        })
-        .unwrap_or_default()
+    app.build_engine_state().arrangement.map_or_default(|a| {
+        a.config
+            .cues
+            .iter()
+            .map(|c| (c.name.clone(), c.at))
+            .collect()
+    })
 }
 
 fn add_cue(app: &mut VardaApp, at: f64) -> String {

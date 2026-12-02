@@ -2,7 +2,7 @@
     "DESCRIPTION": "Dot/point grid generator",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator"],
+    "CATEGORIES": ["Generator", "Basic"],
     "INPUTS": [
         {"NAME": "grid_size", "TYPE": "float", "DEFAULT": 10.0, "MIN": 2.0, "MAX": 50.0, "LABEL": "Grid Size"},
         {"NAME": "dot_size", "TYPE": "float", "DEFAULT": 0.3, "MIN": 0.01, "MAX": 0.9, "LABEL": "Dot Size"},

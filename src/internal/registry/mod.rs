@@ -1,8 +1,10 @@
-use crate::isf::ISFShader;
+use crate::engine::types::ShaderListing;
+use crate::isf::{ISFShader, ShaderKind};
 use anyhow::{Context, Result};
 use notify::{Event, RecursiveMode, Watcher};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use walkdir::WalkDir;
 
@@ -35,6 +37,11 @@ pub struct ShaderRegistry {
     watcher: Option<notify::RecommendedWatcher>,
 
     change_receiver: Option<Receiver<notify::Result<Event>>>,
+
+    /// Generators and effects in library order, rebuilt when the shader set
+    /// changes so per-frame snapshots share them instead of re-sorting.
+    generator_listing: Arc<Vec<ShaderListing>>,
+    effect_listing: Arc<Vec<ShaderListing>>,
 }
 
 impl ShaderRegistry {
@@ -46,6 +53,8 @@ impl ShaderRegistry {
             library_paths: Vec::new(),
             watcher: None,
             change_receiver: None,
+            generator_listing: Arc::default(),
+            effect_listing: Arc::default(),
         }
     }
 
@@ -100,7 +109,7 @@ impl ShaderRegistry {
                     continue;
                 }
 
-                match ISFShader::from_file(path) {
+                match self.load(path) {
                     Ok(shader) => {
                         let name = shader.name();
                         log::info!("  Loaded: {} ({})", name, path.display());
@@ -119,6 +128,7 @@ impl ShaderRegistry {
             }
         }
 
+        self.rebuild_listings();
         // Unique names; overridden files don't count twice.
         let count = self.shaders.len();
         log::info!(
@@ -237,13 +247,16 @@ impl ShaderRegistry {
             }
         }
 
+        if !shader_events.is_empty() {
+            self.rebuild_listings();
+        }
         shader_events
     }
 
     /// Reload one shader from disk. It becomes active only if it is the
     /// highest-priority provider of its name.
     fn reload_shader(&mut self, path: &Path) -> Result<()> {
-        let shader = ISFShader::from_file(path)?;
+        let shader = self.load(path)?;
         let name = shader.name();
 
         // If the file's NAME changed, re-resolve the old name.
@@ -273,6 +286,27 @@ impl ShaderRegistry {
         }
 
         Ok(())
+    }
+
+    /// Parses `path` and records the pack folder it sits in.
+    fn load(&self, path: &Path) -> Result<ISFShader> {
+        let mut shader = ISFShader::from_file(path)?;
+        shader.set_pack(self.pack_for(path));
+        Ok(shader)
+    }
+
+    /// The top-level folder under the highest-priority library path holding
+    /// `path`; `None` for a file at a library root.
+    fn pack_for(&self, path: &Path) -> Option<String> {
+        let root = self
+            .library_paths
+            .iter()
+            .rev()
+            .find(|lib| path.starts_with(lib))?;
+        let mut parts = path.strip_prefix(root).ok()?.components();
+        let first = parts.next()?;
+        parts.next()?;
+        Some(first.as_os_str().to_string_lossy().into_owned())
     }
 
     /// Index + 1 of the last library path containing `path`; 0 if none.
@@ -328,7 +362,7 @@ impl ShaderRegistry {
             .cloned()
             .expect("providers is non-empty");
 
-        match ISFShader::from_file(&winner) {
+        match self.load(&winner) {
             Ok(shader) => {
                 self.shaders.insert(name.to_string(), shader);
                 true
@@ -346,25 +380,74 @@ impl ShaderRegistry {
         }
     }
 
+    #[must_use]
     pub fn get(&self, name: &str) -> Option<&ISFShader> {
         self.shaders.get(name)
     }
 
+    #[must_use]
     pub fn shader_names(&self) -> Vec<String> {
         self.shaders.keys().cloned().collect()
     }
 
     /// Generators, alphabetically.
+    #[must_use]
     pub fn generators(&self) -> Vec<&ISFShader> {
         self.sorted(|s| s.metadata.is_generator())
     }
 
     /// Filters, excluding transitions, alphabetically.
+    #[must_use]
     pub fn filters(&self) -> Vec<&ISFShader> {
         self.sorted(|s| s.metadata.is_filter() && !s.metadata.is_transition())
     }
 
+    /// Generators or filters in library order: by group, then pack folder,
+    /// then name. Each comes with its index in `generators()` or `filters()`.
+    #[must_use]
+    pub fn library_listing(&self, kind: ShaderKind) -> Vec<(usize, &ISFShader)> {
+        let shaders = match kind {
+            ShaderKind::Generator => self.generators(),
+            ShaderKind::Effect => self.filters(),
+            ShaderKind::Transition => self.transitions(),
+        };
+        let mut listing: Vec<(usize, &ISFShader)> = shaders.into_iter().enumerate().collect();
+        listing.sort_by_cached_key(|(_, s)| (s.placement().sort_key(), s.name().to_lowercase()));
+        listing
+    }
+
+    /// The cached library listing for generators or effects. Transitions are
+    /// not listed in the library.
+    #[must_use]
+    pub fn listing(&self, kind: ShaderKind) -> Arc<Vec<ShaderListing>> {
+        match kind {
+            ShaderKind::Generator => Arc::clone(&self.generator_listing),
+            ShaderKind::Effect => Arc::clone(&self.effect_listing),
+            ShaderKind::Transition => Arc::default(),
+        }
+    }
+
+    fn rebuild_listings(&mut self) {
+        let build = |kind| {
+            Arc::new(
+                self.library_listing(kind)
+                    .into_iter()
+                    .map(|(index, s)| ShaderListing {
+                        name: s.name(),
+                        index,
+                        info: Arc::clone(&s.info),
+                    })
+                    .collect::<Vec<_>>(),
+            )
+        };
+        let generators = build(ShaderKind::Generator);
+        let effects = build(ShaderKind::Effect);
+        self.generator_listing = generators;
+        self.effect_listing = effects;
+    }
+
     /// Transitions, alphabetically.
+    #[must_use]
     pub fn transitions(&self) -> Vec<&ISFShader> {
         self.sorted(|s| s.metadata.is_transition())
     }
@@ -634,6 +717,97 @@ void main() {}"#;
         assert_eq!(reg.generators().len(), 1);
         // filters() excludes transitions.
         assert_eq!(reg.filters().len(), 0);
+    }
+
+    /// A transition tagged the Vidvox way, by its inputs and no `Transition`
+    /// category, is listed with transitions and not with effects.
+    #[test]
+    fn transitions_found_by_inputs_are_not_effects() {
+        let tmp = tempfile::tempdir().unwrap();
+        let content = r#"/*{
+"CATEGORIES": ["Wipe"],
+"INPUTS": [{"NAME": "startImage", "TYPE": "image"}, {"NAME": "endImage", "TYPE": "image"},
+           {"NAME": "progress", "TYPE": "float"}]
+}*/
+void main() {}"#;
+        fs::write(tmp.path().join("Angular.fs"), content).unwrap();
+
+        let mut reg = ShaderRegistry::new();
+        reg.add_library_path(tmp.path()).unwrap();
+        reg.scan().unwrap();
+
+        assert_eq!(reg.transitions().len(), 1);
+        assert!(reg.filters().is_empty());
+    }
+
+    /// Ungrouped shaders in a subfolder list under the top-level folder's
+    /// name, however deep they sit; grouped ones keep their group.
+    #[test]
+    fn ungrouped_shaders_take_their_pack_folder() {
+        use crate::isf::Placement;
+        let tmp = tempfile::tempdir().unwrap();
+        let deep = tmp.path().join("Pack").join("nested");
+        fs::create_dir_all(&deep).unwrap();
+        write_shader(&deep, "Converted", "Shadertoy", false);
+        write_shader(&deep, "Blurry", "Blur", true);
+        write_shader(tmp.path(), "Loose", "Shadertoy", false);
+
+        let mut reg = ShaderRegistry::new();
+        reg.add_library_path(tmp.path()).unwrap();
+        reg.scan().unwrap();
+
+        let converted = reg.get("Converted").unwrap();
+        assert_eq!(converted.placement(), Placement::Folder("Pack"));
+        assert_eq!(converted.info.group, "📁 Pack");
+        assert_eq!(converted.info.tags, ["Shadertoy"]);
+        assert_eq!(reg.get("Blurry").unwrap().placement(), Placement::Group(2));
+        assert_eq!(reg.get("Loose").unwrap().placement(), Placement::Other);
+    }
+
+    /// The cached listings follow a scan: library order, registry indices.
+    #[test]
+    fn listings_are_rebuilt_on_scan() {
+        let tmp = tempfile::tempdir().unwrap();
+        write_shader(tmp.path(), "Zed", "Blur", true);
+        write_shader(tmp.path(), "Amp", "Glitch", true);
+        let mut reg = ShaderRegistry::new();
+        reg.add_library_path(tmp.path()).unwrap();
+        assert!(reg.listing(ShaderKind::Effect).is_empty());
+
+        reg.scan().unwrap();
+        let effects = reg.listing(ShaderKind::Effect);
+        let order: Vec<(&str, usize, &str)> = effects
+            .iter()
+            .map(|l| (l.name.as_str(), l.index, l.info.group.as_str()))
+            .collect();
+        assert_eq!(order, [("Zed", 1, "Blur"), ("Amp", 0, "Glitch")]);
+        assert!(reg.listing(ShaderKind::Generator).is_empty());
+    }
+
+    /// Every bundled generator and effect names a group, and every group has
+    /// a bundled shader, so a new shader without a group fails here instead
+    /// of landing in Other.
+    #[test]
+    fn bundled_shaders_all_have_groups() {
+        use crate::isf::ShaderKind;
+        let mut reg = ShaderRegistry::new();
+        reg.add_library_path(Path::new(env!("CARGO_MANIFEST_DIR")).join("shaders"))
+            .unwrap();
+        reg.scan().unwrap();
+        for (kind, shaders) in [
+            (ShaderKind::Generator, reg.generators()),
+            (ShaderKind::Effect, reg.filters()),
+        ] {
+            let mut used = vec![false; kind.groups().len()];
+            for shader in shaders {
+                let group = shader.grouping.group;
+                assert!(group.is_some(), "{} has no library group", shader.name());
+                used[group.unwrap()] = true;
+            }
+            for (group, used) in kind.groups().iter().zip(used) {
+                assert!(used, "no bundled shader in {}", group.name);
+            }
+        }
     }
 
     #[test]

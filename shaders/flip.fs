@@ -2,7 +2,7 @@
     "DESCRIPTION": "Flip - mirror/flip image horizontally or vertically",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Filter", "Stylize"],
+    "CATEGORIES": ["Filter", "Transform"],
     "INPUTS": [
         {"NAME": "inputImage", "TYPE": "image"},
         {"NAME": "flip_h", "LABEL": "Flip Horizontal", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0},

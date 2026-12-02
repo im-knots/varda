@@ -2,7 +2,7 @@
     "DESCRIPTION": "Geometric shape generator - circle, triangle, square, star, polygon",
     "CREDIT": "Varda VJ",
     "ISFVSN": "2.0",
-    "CATEGORIES": ["Generator"],
+    "CATEGORIES": ["Generator", "Basic"],
     "INPUTS": [
         {"NAME": "shape", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 4.0, "LABEL": "Shape (0=Circle 1=Triangle 2=Square 3=Pentagon 4=Star)"},
         {"NAME": "shape_size", "TYPE": "float", "DEFAULT": 0.4, "MIN": 0.05, "MAX": 0.8, "LABEL": "Size"},

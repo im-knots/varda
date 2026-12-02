@@ -460,6 +460,7 @@ pub(crate) fn build_ui_data(
         camera_detect_mode: crate::usecases::ui::CameraDetectMode::Off, // populated by UIRunner
         camera_detect_contours: vec![], // populated by UIRunner
         library_panel_open: layout.library_panel_open,
+        library_sort: layout.library_sort,
         right_panel_open: layout.right_panel_open,
         stage_editor_grid_size: layout.stage_editor_grid_size,
         stage_editor_snap: layout.stage_editor_snap,
