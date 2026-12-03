@@ -33,17 +33,17 @@ Each kind of source has its own section.
 The **🔍 Search library** field at the top of the panel filters every section as you type.
 
 - Each section lists only its matching entries, and its header count shows the number of matches.
-- Sections with matches open; sections without any are hidden. If nothing matches, the panel shows **No matches**.
+- Sections and groups with matches open; those without any are hidden. If nothing matches, the panel shows **No matches**.
 - Matching ignores case and finds the text anywhere in an entry's name, its second line (such as a stream URL or mode), or its sub-heading (such as **Displays**, **Windows** or a shader group). Generators and effects also match on their description, author and tags, so `3d` lists every 3D shader and an author's name lists their shaders. Presets match on their name.
 - Rescan buttons, notices and **+ Add** / **📁 Load to** controls are hidden while you search.
 - Results drag and double-click as usual.
-- Click **✕** beside the field, or press **Escape** in it, to clear the search. Sections return to the open or closed state they had before.
+- Click **✕** beside the field, or press **Escape** in it, to clear the search. Sections and groups return to the open or closed state they had before.
 
 The search is not saved when you quit.
 
 ## Shader Groups
 
-Generators and Effects list their shaders under group headings, alphabetically within each group. To list them by name instead, click **A-Z** beside the search field; click it again to go back to groups. The choice is saved with your stage settings.
+Generators and Effects list their shaders under group headings, alphabetically within each group. Each heading shows how many shaders it holds and starts folded; click it to open the group. Folds last until you quit. To list them by name instead, click **A-Z** beside the search field; click it again to go back to groups. The choice is saved with your stage settings.
 
 | List | Groups, in order |
 |------|------------------|
@@ -126,7 +126,7 @@ Set a camera's resolution in the **deck detail panel** (bottom bar) when a camer
 
 ## Screen Capture
 
-The **🖥 Screen Capture** section lists capturable displays and windows in two groups, **Displays** and **Windows**. Drag either onto a channel to create a live capture deck. Hover a row to see the target's pixel size.
+The **🖥 Screen Capture** section lists capturable displays and windows in two folded groups, **Displays** and **Windows**. Drag either onto a channel to create a live capture deck. Hover a row to see the target's pixel size.
 
 - **🔄 Rescan** lists targets again. Varda does not poll the list in the background, because window lists change every time you switch apps. Press Rescan after opening or closing the app you want.
 - Varda's own windows are labeled `(Varda)` and tinted, so you can tell when you are capturing Varda.
