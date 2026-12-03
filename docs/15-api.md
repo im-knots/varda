@@ -39,7 +39,7 @@ In headless mode:
 - All outputs in `stage.json` start on launch: NDI sends, SRT streams, HLS/DASH outputs, recordings, and display outputs (fullscreen on connected monitors).
 - SIGTERM, SIGINT or `POST /api/shutdown` shuts Varda down cleanly.
 
-For an installation, set up the show in windowed mode, save, then run it headless. Streaming, recording and network I/O work the same with or without the UI.
+For an installation, set up the show in windowed mode, save, then run it headless. To choose the projector's monitor at launch instead, use `--display` (see [Outputs](10-outputs.md#choosing-a-monitor-from-the-command-line)). Streaming, recording and network I/O work the same with or without the UI.
 
 ## WebSocket
 
