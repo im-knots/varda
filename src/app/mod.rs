@@ -109,8 +109,8 @@ pub struct AppConfig {
     /// Show a display output on this monitor for this session (repeatable).
     /// MONITOR alone points the stage's only display, or adds one if there is
     /// none. OUTPUT=MONITOR points the output with that name.
-    #[arg(long = "display", value_name = "[OUTPUT=]MONITOR")]
-    pub displays: Vec<DisplayRequest>,
+    #[arg(long, value_name = "[OUTPUT=]MONITOR")]
+    pub display: Vec<DisplayRequest>,
 
     /// Print the connected monitors and exit
     #[arg(long = "list-monitors")]
@@ -579,9 +579,7 @@ impl VardaApp {
                 notifications: NotificationSystem::new(),
                 editor_prefs: crate::engine::value::editor::EditorPrefs::default(),
                 clipboard: None,
-                display_overrides: display_overrides::DisplayOverrides::new(
-                    config.displays.clone(),
-                ),
+                display_overrides: display_overrides::DisplayOverrides::new(config.display.clone()),
             },
             #[cfg(feature = "html")]
             interactive: interactive::InteractiveHtmlState::default(),
