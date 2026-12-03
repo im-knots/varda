@@ -527,6 +527,15 @@ fn with_shader_info(data: &mut UIData) {
     data.sources = std::sync::Arc::new(types);
 }
 
+/// Opens Generators, then its Basic group, which `with_shader_info` puts every
+/// generator in. Groups start folded.
+fn open_generators_basic_group(harness: &mut Harness<'static, AccActions>) {
+    harness.get_by_label_contains("Generators").click();
+    harness.run();
+    harness.get_by_label_contains("Basic (").click();
+    harness.run();
+}
+
 /// Drags in small steps at 60 fps, the way a real pointer moves.
 fn slow_drag(harness: &mut Harness<'static, AccActions>, start: egui::Pos2, end: egui::Pos2) {
     use egui::{Event, Modifiers, PointerButton};
@@ -582,8 +591,7 @@ fn dragging_a_generator_onto_a_channel_adds_a_deck() {
     with_shader_info(&mut data);
     let channel_uuid = data.channels[0].uuid.clone();
     let mut harness = make_harness_stepping(data, 1.0 / 60.0);
-    harness.get_by_label_contains("Generators").click();
-    harness.run();
+    open_generators_basic_group(&mut harness);
     *harness.state_mut() = AccActions::default();
 
     let start = library_row(&harness, "test_generator_a");
@@ -603,8 +611,7 @@ fn dragging_after_a_click_still_adds_decks() {
     with_shader_info(&mut data);
     let channel_uuid = data.channels[1].uuid.clone();
     let mut harness = make_harness_stepping(data, 1.0 / 60.0);
-    harness.get_by_label_contains("Generators").click();
-    harness.run();
+    open_generators_basic_group(&mut harness);
     let row = library_row(&harness, "test_generator_b");
     harness.event(egui::Event::PointerMoved(row));
     harness.run();

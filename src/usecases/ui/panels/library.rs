@@ -552,15 +552,21 @@ fn source_section(
             }
             groups.sort_by_key(Option::is_some);
             for group in groups {
-                if let Some(heading) = group {
-                    ui.add_space(2.0);
-                    ui.label(egui::RichText::new(heading).small().weak());
-                }
-                for (idx, entry) in &entries {
-                    if entry_group(entry, sort) == group {
+                let members = entries
+                    .iter()
+                    .filter(|(_, e)| entry_group(e, sort) == group);
+                let Some(heading) = group else {
+                    for (idx, entry) in members {
                         entry_row(ui, &ty.type_id, *idx, entry, data, actions);
                     }
-                }
+                    continue;
+                };
+                let count = members.clone().count();
+                group_heading(ui, search, (&ty.type_id, heading), heading, count, |ui| {
+                    for (idx, entry) in members {
+                        entry_row(ui, &ty.type_id, *idx, entry, data, actions);
+                    }
+                });
             }
         });
     ui.add_space(4.0);
@@ -581,6 +587,22 @@ fn entry_group(entry: &LibraryEntry, sort: LibrarySort) -> Option<&str> {
         .as_deref()
         .or_else(shader_group)
         .filter(|g| !g.is_empty())
+}
+
+/// A group sub-heading with its entry count. Starts folded and opens while
+/// searching, like the section headers.
+fn group_heading(
+    ui: &mut egui::Ui,
+    search: &LibrarySearch,
+    salt: (&str, &str),
+    label: &str,
+    count: usize,
+    body: impl FnOnce(&mut egui::Ui),
+) {
+    let text = egui::RichText::new(format!("{label} ({count})")).size(12.0);
+    search
+        .header(text, ("lib_group_heading", salt))
+        .show(ui, body);
 }
 
 /// Orders names ignoring case, without allocating.
@@ -640,38 +662,52 @@ fn effects_section(ui: &mut egui::Ui, search: &LibrarySearch, data: &UIData) {
     let selection = selected(ui.ctx());
     let fx_header = egui::RichText::new(format!("🔮 Effects ({})", filters.len())).strong();
     search.header(fx_header, "lib_effects").show(ui, |ui| {
-        let mut heading: Option<&str> = None;
-        for listing in filters {
-            let group = listing.info.group.as_str();
-            if grouped && heading != Some(group) {
-                heading = Some(group);
-                if !group.is_empty() {
-                    ui.add_space(2.0);
-                    ui.label(egui::RichText::new(group).small().weak());
+        if !grouped {
+            for listing in filters {
+                effect_row(ui, listing, selection.as_ref());
+            }
+            return;
+        }
+        // Filters arrive in library order, so each group is one run.
+        for run in filters.chunk_by(|a, b| a.info.group == b.info.group) {
+            let group = run[0].info.group.as_str();
+            if group.is_empty() {
+                for listing in run {
+                    effect_row(ui, listing, selection.as_ref());
                 }
+                continue;
             }
-            let shader = SelectedShader::Effect(listing.name.clone());
-            let mut text = egui::RichText::new(format!("  ◇ {}", listing.name)).size(12.0);
-            if selection.as_ref() == Some(&shader) {
-                text = text.strong();
-            }
-            let item_id = egui::Id::new(("lib_fx", listing.index));
-            let response = ui
-                .dnd_drag_source(item_id, LibraryDrag::Effect(listing.index), |ui| {
-                    ui.add(egui::Label::new(text).selectable(false));
-                })
-                .response;
-            select_on_click(ui, row_clicks(ui, item_id, &response).as_ref(), shader);
-            // Store the effect filter index for the deferred drop handler.
-            if ui.ctx().is_being_dragged(item_id) {
-                ui.ctx().memory_mut(|mem| {
-                    mem.data
-                        .insert_temp(egui::Id::new("__lib_dnd_fx_idx"), listing.index);
-                });
-            }
+            group_heading(ui, search, ("effects", group), group, run.len(), |ui| {
+                for listing in run {
+                    effect_row(ui, listing, selection.as_ref());
+                }
+            });
         }
     });
     ui.add_space(4.0);
+}
+
+/// One effect, dragged onto a deck or channel and clicked for its details.
+fn effect_row(ui: &mut egui::Ui, listing: &ShaderListing, selection: Option<&SelectedShader>) {
+    let shader = SelectedShader::Effect(listing.name.clone());
+    let mut text = egui::RichText::new(format!("  ◇ {}", listing.name)).size(12.0);
+    if selection == Some(&shader) {
+        text = text.strong();
+    }
+    let item_id = egui::Id::new(("lib_fx", listing.index));
+    let response = ui
+        .dnd_drag_source(item_id, LibraryDrag::Effect(listing.index), |ui| {
+            ui.add(egui::Label::new(text).selectable(false));
+        })
+        .response;
+    select_on_click(ui, row_clicks(ui, item_id, &response).as_ref(), shader);
+    // Store the effect filter index for the deferred drop handler.
+    if ui.ctx().is_being_dragged(item_id) {
+        ui.ctx().memory_mut(|mem| {
+            mem.data
+                .insert_temp(egui::Id::new("__lib_dnd_fx_idx"), listing.index);
+        });
+    }
 }
 
 /// The selected shader's details, pinned under the list. Closes itself when
@@ -1120,10 +1156,33 @@ mod tests {
     fn effects_list_under_group_headings() {
         let mut harness = search_harness(grouped_fixture());
         type_query(&mut harness, "key & m");
-        assert!(harness.query_by_label("Key & Mask").is_some());
+        assert!(harness.query_by_label("Key & Mask (1)").is_some());
         assert!(harness.query_by_label_contains("chroma_key").is_some());
-        assert!(harness.query_by_label("Color").is_none());
+        assert!(harness.query_by_label_contains("Color (").is_none());
         assert!(harness.query_by_label_contains("curves").is_none());
+    }
+
+    /// Groups start folded, open on a click, and fold back after a search.
+    #[test]
+    fn effect_groups_start_folded() {
+        let mut harness = search_harness(grouped_fixture());
+        harness.run();
+        harness.get_by_label_contains("Effects (").click();
+        harness.run();
+        assert!(harness.query_by_label("Color (1)").is_some());
+        assert!(harness.query_by_label_contains("◇ curves").is_none());
+
+        harness.get_by_label("Color (1)").click();
+        harness.run();
+        assert!(harness.query_by_label_contains("◇ curves").is_some());
+        assert!(harness.query_by_label_contains("◇ chroma_key").is_none());
+
+        type_query(&mut harness, "chroma");
+        assert!(harness.query_by_label_contains("◇ chroma_key").is_some());
+        harness.get_by_label("✕").click();
+        harness.run();
+        assert!(harness.query_by_label_contains("◇ chroma_key").is_none());
+        assert!(harness.query_by_label_contains("◇ curves").is_some());
     }
 
     /// Generator rows take their sub-heading from the shader's info.
@@ -1151,7 +1210,7 @@ mod tests {
         );
         let mut harness = search_harness(data);
         type_query(&mut harness, "fractal");
-        assert!(harness.query_by_label("Fractal").is_some());
+        assert!(harness.query_by_label("Fractal (1)").is_some());
         assert!(
             harness
                 .query_by_label_contains("test_generator_b")
@@ -1173,8 +1232,8 @@ mod tests {
         harness.run();
         harness.get_by_label_contains("Effects (").click();
         harness.run();
-        assert!(harness.query_by_label("Color").is_none());
-        assert!(harness.query_by_label("Key & Mask").is_none());
+        assert!(harness.query_by_label_contains("Color (").is_none());
+        assert!(harness.query_by_label_contains("Key & Mask (").is_none());
         let y = |name: &str| harness.get_by_label_contains(name).rect().top();
         assert!(y("◇ biomine_fx") < y("◇ chroma_key"));
         assert!(y("◇ chroma_key") < y("◇ curves"));
@@ -1251,12 +1310,19 @@ mod tests {
         assert!(harness.query_by_label("curves does a thing").is_none());
     }
 
+    /// Open Effects, then its Color group, which holds `curves`.
+    fn open_color_group(harness: &mut egui_kittest::Harness<'static>) {
+        harness.get_by_label_contains("Effects (").click();
+        harness.run();
+        harness.get_by_label("Color (1)").click();
+        harness.run();
+    }
+
     #[test]
     fn details_close_button_closes_the_footer() {
         let mut harness = search_harness(grouped_fixture());
         harness.run();
-        harness.get_by_label_contains("Effects (").click();
-        harness.run();
+        open_color_group(&mut harness);
         harness.get_by_label_contains("◇ curves").click();
         harness.run();
         assert!(harness.query_by_label("curves does a thing").is_some());
@@ -1271,8 +1337,7 @@ mod tests {
     fn dragging_a_row_still_carries_the_effect() {
         let mut harness = search_harness(grouped_fixture());
         harness.run();
-        harness.get_by_label_contains("Effects (").click();
-        harness.run();
+        open_color_group(&mut harness);
         let start = harness.get_by_label_contains("◇ curves").rect().center();
         harness.event(egui::Event::PointerMoved(start));
         harness.event(egui::Event::PointerButton {
