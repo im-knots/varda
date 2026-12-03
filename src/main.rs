@@ -14,6 +14,9 @@ fn main() -> anyhow::Result<()> {
     }));
 
     let config = varda::app::AppConfig::parse();
+    if config.list_monitors {
+        return varda::usecases::ui::runner::list_monitors();
+    }
 
     // First-launch CLI install (non-blocking, non-fatal)
     varda::cli_install::ensure_cli_installed();

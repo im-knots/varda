@@ -189,6 +189,77 @@ impl VardaApp {
         Ok(())
     }
 
+    /// Apply `--display` to the loaded stage. A request that cannot be met is
+    /// reported and the stage runs as saved.
+    pub(crate) fn apply_display_overrides(&mut self) {
+        use super::display_overrides::{OutputFacts, Step, plan};
+        self.session.display_overrides.reset();
+        if self.session.display_overrides.requests().is_empty() {
+            return;
+        }
+        let (steps, errors) = {
+            let facts: Vec<OutputFacts> = self
+                .output
+                .outputs
+                .iter()
+                .map(|o| OutputFacts {
+                    uuid: &o.uuid,
+                    name: &o.name,
+                    is_display: o.sink().sink_type() == crate::output::window::DISPLAY,
+                })
+                .collect();
+            plan(self.session.display_overrides.requests(), &facts)
+        };
+        for error in errors {
+            log::error!("{error}");
+            self.session.notifications.error(error);
+        }
+        for step in steps {
+            let result = match &step {
+                Step::Retarget { uuid, monitor } => self.retarget_display(uuid, monitor),
+                Step::Add { monitor } => self.add_display(monitor),
+            };
+            if let Err(e) = result {
+                let message = format!("--display could not be applied: {e:#}");
+                log::error!("{message}");
+                self.session.notifications.error(message);
+            }
+        }
+    }
+
+    fn retarget_display(&mut self, uuid: &str, monitor: &str) -> anyhow::Result<()> {
+        let idx = self
+            .output
+            .outputs
+            .iter()
+            .position(|o| o.uuid == uuid)
+            .ok_or_else(|| anyhow::anyhow!("output {uuid} is gone"))?;
+        let loaded = self.output.outputs[idx].sink().config();
+        let target = super::display_overrides::display_target(&loaded, monitor);
+        self.apply_sink_config(idx, &target)?;
+        log::info!(
+            "Output '{}' shows on monitor '{monitor}' for this session",
+            self.output.outputs[idx].name
+        );
+        self.session.display_overrides.record_retarget(
+            uuid.to_string(),
+            loaded,
+            monitor.to_string(),
+        );
+        Ok(())
+    }
+
+    fn add_display(&mut self, monitor: &str) -> anyhow::Result<()> {
+        let target =
+            crate::output::SinkConfig::new(crate::output::window::DISPLAY).with("name", monitor);
+        let mut config = crate::scene::OutputConfig::for_sink(target);
+        config.name = monitor.to_string();
+        let uuid = self.create_output(&config)?;
+        log::info!("Added a display on monitor '{monitor}' for this session");
+        self.session.display_overrides.record_added(uuid);
+        Ok(())
+    }
+
     /// Create the OS windows that window sinks are waiting for. Needs the
     /// event loop, so the runner calls this once per loop.
     pub fn create_pending_outputs(&mut self, event_loop: &winit::event_loop::ActiveEventLoop) {
@@ -238,17 +309,33 @@ impl VardaApp {
         }
     }
 
-    /// Refresh the monitors the display type offers, from the event loop.
+    /// Refresh the monitors the display type offers, from the event loop, and
+    /// let open outputs follow a monitor being plugged in or out.
     pub fn refresh_monitors(&mut self, event_loop: &winit::event_loop::ActiveEventLoop) {
-        if let Some(monitors) = self
+        let Some(monitors) = self
             .sources
             .services
             .get_mut::<crate::output::window::Monitors>()
-        {
-            monitors.list = event_loop
-                .available_monitors()
-                .map(|m| (m.name().unwrap_or_else(|| "Unknown".to_string()), m))
-                .collect();
+        else {
+            return;
+        };
+        let list = event_loop
+            .available_monitors()
+            .map(|m| (crate::output::window::monitor_name(&m), m))
+            .collect();
+        if !monitors.replace(list) {
+            return;
+        }
+        let names: Vec<&str> = monitors.list.iter().map(|(n, _)| n.as_str()).collect();
+        log::info!("Monitors: {}", names.join(", "));
+        let services = &self.sources.services;
+        for output in &mut self.output.outputs {
+            let sink = output.sink_mut();
+            sink.monitors_changed(services);
+            if let Some(notice) = sink.take_notice() {
+                log::warn!("{notice}");
+                self.session.notifications.warn(notice);
+            }
         }
     }
 

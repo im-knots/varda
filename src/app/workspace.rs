@@ -108,6 +108,9 @@ impl VardaApp {
             self.output.domemaster_resolution,
         );
         stage.timecode = self.timecode_config();
+        self.session
+            .display_overrides
+            .restore_for_save(&mut stage.outputs);
         match stage.save(self.session.workspace.stage_path()) {
             Ok(()) => log::info!(
                 "Saved stage to {}",
@@ -153,8 +156,15 @@ impl VardaApp {
     }
 
     /// Load the workspace from `.varda/` if it exists, replacing the mixer when
-    /// a scene is found. Returns stage.json editor prefs and any hard failures.
+    /// a scene is found, then apply `--display`. Returns stage.json editor
+    /// prefs and any hard failures.
     pub fn load_workspace(&mut self) -> WorkspaceLoad {
+        let load = self.load_saved_workspace();
+        self.apply_display_overrides();
+        load
+    }
+
+    fn load_saved_workspace(&mut self) -> WorkspaceLoad {
         if !self.session.workspace.exists() {
             log::info!("No .varda/ directory found, starting fresh");
             return WorkspaceLoad {
@@ -829,16 +839,102 @@ mod tests {
     }
 
     fn headless_app_in(workspace: &std::path::Path) -> Option<super::super::VardaApp> {
+        headless_app_with_flags(workspace, &[])
+    }
+
+    fn headless_app_with_flags(
+        workspace: &std::path::Path,
+        flags: &[&str],
+    ) -> Option<super::super::VardaApp> {
         let ws = workspace.to_str().unwrap();
-        let config = parse_args(&[
+        let mut args = vec![
             "--headless",
             "--no-osc",
             "--no-ndi",
             "--no-syphon",
             "--workspace",
             ws,
-        ]);
-        crate::testing::headless_app_with(&config)
+        ];
+        args.extend_from_slice(flags);
+        crate::testing::headless_app_with(&parse_args(&args))
+    }
+
+    /// Each output's name and monitor, live.
+    fn displays(app: &super::super::VardaApp) -> Vec<(String, Option<String>)> {
+        app.output
+            .outputs
+            .iter()
+            .map(|o| {
+                let config = o.sink().config();
+                (o.name.clone(), config.str("name").map(str::to_string))
+            })
+            .collect()
+    }
+
+    /// Each output's name and monitor, as saved.
+    fn saved_displays(workspace: &std::path::Path) -> Vec<(String, Option<String>)> {
+        let stage = crate::persistence::StagePrefs::load(
+            crate::persistence::Workspace::new(workspace.to_path_buf()).stage_path(),
+        )
+        .expect("saved stage");
+        stage
+            .outputs
+            .iter()
+            .map(|o| (o.name.clone(), o.target.str("name").map(str::to_string)))
+            .collect()
+    }
+
+    fn pair(name: &str, monitor: &str) -> (String, Option<String>) {
+        (name.to_string(), Some(monitor.to_string()))
+    }
+
+    #[test]
+    fn display_flag_adds_a_display_the_save_leaves_out() {
+        let tmp = TempDir::new().unwrap();
+        let Some(mut app) = headless_app_with_flags(tmp.path(), &["--display", "DP-1"]) else {
+            return;
+        };
+        let _ = app.load_workspace();
+        assert_eq!(displays(&app), [pair("DP-1", "DP-1")]);
+        app.save_workspace().expect("save workspace");
+        assert_eq!(saved_displays(tmp.path()), []);
+    }
+
+    #[test]
+    fn display_flag_points_the_saved_display_for_the_session_only() {
+        let tmp = TempDir::new().unwrap();
+        let Some(mut app) = headless_app_in(tmp.path()) else {
+            return;
+        };
+        let target =
+            crate::output::SinkConfig::new(crate::output::window::DISPLAY).with("name", "HDMI-1");
+        let mut config = crate::scene::OutputConfig::for_sink(target);
+        config.name = "Wall".into();
+        app.create_output(&config).expect("display output");
+        app.save_workspace().expect("save workspace");
+
+        let Some(mut app2) = headless_app_with_flags(tmp.path(), &["--display", "Wall=DP-1"])
+        else {
+            return;
+        };
+        let _ = app2.load_workspace();
+        assert_eq!(displays(&app2), [pair("Wall", "DP-1")]);
+        // A reload keeps the override.
+        let _ = app2.load_workspace();
+        assert_eq!(displays(&app2), [pair("Wall", "DP-1")]);
+        app2.save_workspace().expect("save workspace");
+        assert_eq!(saved_displays(tmp.path()), [pair("Wall", "HDMI-1")]);
+    }
+
+    #[test]
+    fn a_display_flag_that_cannot_apply_leaves_the_stage_as_saved() {
+        let tmp = TempDir::new().unwrap();
+        let Some(mut app) = headless_app_with_flags(tmp.path(), &["--display", "Nope=DP-1"]) else {
+            return;
+        };
+        let result = app.load_workspace();
+        assert!(result.is_ok(), "a bad flag is not a load failure");
+        assert!(app.output.outputs.is_empty());
     }
 
     #[test]

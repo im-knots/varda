@@ -4,8 +4,8 @@
 //! A window can only be created on the event loop, so a new window sink asks
 //! for one ([`OutputSinkInstance::window_request`]) and draws nothing until
 //! the runner has created it and handed it over
-//! ([`OutputSinkInstance::attach_window`]). Headless runs have no event loop,
-//! and report both types unavailable.
+//! ([`OutputSinkInstance::attach_window`]). Headless runs keep the event loop
+//! for these windows and skip only the main window.
 
 use super::{
     ControlSpec, ControlValue, FramePath, LibraryEntry, LibrarySection, OutputSinkInstance,
@@ -32,12 +32,29 @@ pub struct Monitors {
 }
 
 impl Monitors {
+    /// Replace the list. Returns whether the monitor names changed, so a
+    /// display waiting for its monitor can be placed when it appears.
+    pub fn replace(&mut self, list: Vec<(String, winit::monitor::MonitorHandle)>) -> bool {
+        let changed = !same_names(&self.list, &list);
+        self.list = list;
+        changed
+    }
+
     fn handle(&self, name: &str) -> Option<winit::monitor::MonitorHandle> {
         self.list
             .iter()
             .find(|(n, _)| n == name)
             .map(|(_, h)| h.clone())
     }
+}
+
+/// The name a monitor is listed and matched by.
+pub fn monitor_name(monitor: &winit::monitor::MonitorHandle) -> String {
+    monitor.name().unwrap_or_else(|| "Unknown".to_string())
+}
+
+fn same_names<T, U>(a: &[(String, T)], b: &[(String, U)]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|((x, _), (y, _))| x == y)
 }
 
 static DISPLAY_PARAMS: LazyLock<Vec<ControlSpec>> = LazyLock::new(|| {
@@ -427,6 +444,14 @@ impl OutputSinkInstance for WindowSink {
         self.notice.take()
     }
 
+    /// A display goes to its monitor once it is connected, and floats if it
+    /// was unplugged.
+    fn monitors_changed(&mut self, services: &crate::source::Services) {
+        if self.display {
+            self.place(services.get::<Monitors>());
+        }
+    }
+
     fn window_id(&self) -> Option<winit::window::WindowId> {
         self.bound.as_ref().map(|b| b.window.id())
     }
@@ -464,6 +489,27 @@ mod tests {
     fn display(config: &SinkConfig) -> Box<dyn OutputSinkInstance> {
         let config: Config = crate::source::decode_config(config).unwrap();
         Box::new(WindowSink::new(config, true))
+    }
+
+    fn named(names: &[&str]) -> Vec<(String, ())> {
+        names.iter().map(|n| ((*n).to_string(), ())).collect()
+    }
+
+    #[test]
+    fn monitor_changes_are_told_by_name() {
+        let lcd = named(&["DP-2"]);
+        assert!(same_names(&lcd, &named(&["DP-2"])));
+        assert!(!same_names(&lcd, &named(&["DP-2", "DP-1"])), "plugged in");
+        assert!(!same_names(&named(&[]), &lcd), "first read");
+        assert!(!same_names(&lcd, &named(&["DP-1"])), "swapped");
+    }
+
+    #[test]
+    fn a_display_with_no_window_ignores_monitor_changes() {
+        let mut sink = display(&SinkConfig::new(DISPLAY).with("name", "DP-1"));
+        sink.monitors_changed(&crate::source::Services::new());
+        assert_eq!(sink.take_notice(), None);
+        assert!(sink.window_request().is_some(), "still waiting to open");
     }
 
     #[test]

@@ -20,12 +20,14 @@ use winit::{
 mod camera_detect;
 mod detect;
 mod event_loop;
+mod list_monitors;
 mod present;
 pub(crate) mod preview;
 
 pub(crate) use event_loop::WindowHost;
 
 use detect::{DetectRequest, DetectResponse, spawn_detect_thread};
+pub use list_monitors::list_monitors;
 
 /// How long quitting waits for running shader builds before exiting anyway, so
 /// a stuck build cannot hang quitting.
@@ -357,9 +359,10 @@ impl UIRunner {
         varda.begin_frame();
         varda.run_pending_global_actions();
 
-        // Create pending output windows (API-driven when headless).
-        host.create_pending_outputs(varda);
+        // Monitors first: a display output opening this frame looks its monitor
+        // up in the list.
         host.refresh_monitors(varda);
+        host.create_pending_outputs(varda);
         #[cfg(feature = "html")]
         host.create_pending_interactive(varda);
 
@@ -382,13 +385,14 @@ impl UIRunner {
 
         let Some(window) = self.window else { return };
 
-        // 3. Create pending output windows and refresh monitors.
+        // 3. Refresh monitors, then create pending output windows, which look
+        //    their monitor up in the list.
         {
             let Some(varda) = self.varda.as_mut() else {
                 return;
             };
-            varda.create_pending_outputs(event_loop);
             varda.refresh_monitors(event_loop);
+            varda.create_pending_outputs(event_loop);
             #[cfg(feature = "html")]
             varda.create_pending_interactive(event_loop);
         }
@@ -954,6 +958,7 @@ mod tests {
         exits: std::cell::Cell<u32>,
         outputs_created: std::cell::Cell<u32>,
         monitors_refreshed: std::cell::Cell<u32>,
+        calls: std::cell::RefCell<Vec<&'static str>>,
     }
 
     impl WindowHost for FakeHost {
@@ -963,11 +968,13 @@ mod tests {
 
         fn create_pending_outputs(&self, _varda: &mut VardaApp) {
             self.outputs_created.set(self.outputs_created.get() + 1);
+            self.calls.borrow_mut().push("create_pending_outputs");
         }
 
         fn refresh_monitors(&self, _varda: &mut VardaApp) {
             self.monitors_refreshed
                 .set(self.monitors_refreshed.get() + 1);
+            self.calls.borrow_mut().push("refresh_monitors");
         }
 
         #[cfg(feature = "html")]
@@ -1006,6 +1013,21 @@ mod tests {
             "each frame refreshes the monitor list"
         );
         assert_eq!(runner.publish_counter, 1);
+    }
+
+    /// A display output restored at launch opens on the first frame, so the
+    /// monitor list must be read before it looks its monitor up.
+    #[test]
+    fn render_headless_reads_monitors_before_opening_output_windows() {
+        let Some(mut runner) = headless_runner() else {
+            return;
+        };
+        let host = FakeHost::default();
+        runner.render_headless(&host);
+        assert_eq!(
+            *host.calls.borrow(),
+            ["refresh_monitors", "create_pending_outputs"]
+        );
     }
 
     /// State is published every tenth frame, observed through the shared reader

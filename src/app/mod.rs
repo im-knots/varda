@@ -5,6 +5,7 @@ mod actions;
 mod classify;
 mod commands;
 mod deck_loads;
+mod display_overrides;
 mod engine_impl;
 mod frame_rate;
 pub(crate) mod history;
@@ -104,7 +105,19 @@ pub struct AppConfig {
     /// shaders of the same name.
     #[arg(long = "shader-dir")]
     pub shader_dirs: Vec<std::path::PathBuf>,
+
+    /// Show a display output on this monitor for this session (repeatable).
+    /// MONITOR alone points the stage's only display, or adds one if there is
+    /// none. OUTPUT=MONITOR points the output with that name.
+    #[arg(long, value_name = "[OUTPUT=]MONITOR")]
+    pub display: Vec<DisplayRequest>,
+
+    /// Print the connected monitors and exit
+    #[arg(long = "list-monitors")]
+    pub list_monitors: bool,
 }
+
+pub use display_overrides::DisplayRequest;
 
 impl AppConfig {
     /// Resolve the workspace root, first match wins:
@@ -229,6 +242,8 @@ pub(crate) struct Session {
     pub editor_prefs: crate::engine::value::editor::EditorPrefs,
     /// Copied configs. Not persisted.
     pub clipboard: Option<state::clipboard::ClipboardPayload>,
+    /// `--display` flags and what they changed, so saves leave them out.
+    pub display_overrides: display_overrides::DisplayOverrides,
 }
 
 /// The transport, automation recording, and cue navigation.
@@ -564,6 +579,7 @@ impl VardaApp {
                 notifications: NotificationSystem::new(),
                 editor_prefs: crate::engine::value::editor::EditorPrefs::default(),
                 clipboard: None,
+                display_overrides: display_overrides::DisplayOverrides::new(config.display.clone()),
             },
             #[cfg(feature = "html")]
             interactive: interactive::InteractiveHtmlState::default(),

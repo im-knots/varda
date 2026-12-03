@@ -277,6 +277,11 @@ varda [OPTIONS]
     --no-html               Disable HTML deck sources (skips Servo rendering)
     --no-screen-capture     Disable screen / window capture deck sources
                             (no Screen Recording permission is ever requested)
+    --shader-dir <DIR>      Extra shader library directory (repeatable)
+    --display <[OUTPUT=]MONITOR>
+                            Show a display output on a monitor (repeatable).
+                            See "Choosing a Monitor" in Outputs
+    --list-monitors         Print the connected monitors and exit
 ```
 
 CLI flags override the saved config for that session only. They do not change the saved files.

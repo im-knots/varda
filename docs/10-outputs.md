@@ -31,7 +31,30 @@ If this computer or build cannot drive an output (for example Syphon started wit
 
 A new **Display** output opens nothing until you pick a monitor from its **Monitor** dropdown, which lists connected monitors as `Name (W×H)`. The output then goes fullscreen on that monitor. Switching between **Window** and **Display** keeps the same window.
 
-Monitors are rescanned continuously, so you can plug one in without restarting. If the saved monitor is missing at startup, the output opens as a window and shows `Monitor '<name>' is not connected, so the output opened as a window`. Pick the monitor again once it is connected.
+Monitors are rescanned continuously, so you can plug one in without restarting. If the saved monitor is missing at startup, the output opens as a window and shows `Monitor '<name>' is not connected, so the output opened as a window`. It goes fullscreen on its own once that monitor is connected. Unplugging a display output's monitor returns it to a window with the same message.
+
+### Choosing a Monitor from the Command Line
+
+To start a show without opening the GUI, for example from a boot script, pick monitors with flags. `--list-monitors` prints the names Varda sees and exits:
+
+```sh
+varda --list-monitors
+DP-1      720x480    at 1920,0
+HDMI-A-1  1920x1080  at 0,0  (primary)
+```
+
+`--display` puts a display output on one of those monitors:
+
+```sh
+varda --headless --workspace ~/show --display DP-1
+varda --headless --workspace ~/show --display "Left=DP-1" --display "Right=DP-2"
+```
+
+- `--display MONITOR` uses the stage's only **Display** output. If the stage has none, it adds one that shows the stage. If it has several, name the one you mean.
+- `--display OUTPUT=MONITOR` uses the output with that name. A **Window** output becomes a display.
+- The choice lasts for this run only. Saving writes the monitor the stage had before, and leaves out a display the flag added. If you pick another monitor in the GUI during the run, that choice is saved.
+- A flag that names an unknown output, or a bare `--display` when the stage has several displays, is reported and the stage runs as saved.
+- A monitor that is not connected yet behaves like a missing saved monitor: the output waits as a window and goes fullscreen when the monitor appears. The log lists the monitor names each time they change.
 
 ## Output Format
 

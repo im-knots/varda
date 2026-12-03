@@ -96,6 +96,7 @@ This manual covers everything you need to get started.
 
 - **10. [Outputs](10-outputs.md)**
   - [Creating an Output](10-outputs.md#creating-an-output) (output types, choosing a monitor)
+  - [Choosing a Monitor from the Command Line](10-outputs.md#choosing-a-monitor-from-the-command-line) (`--display`, `--list-monitors`)
   - [Output Format](10-outputs.md#output-format) (8-bit, 10-bit, HDR10, HLG, EDR)
   - [Rotation](10-outputs.md#rotation)
   - [Surface Sources](10-outputs.md#surface-sources) (Master, Channel, Channels sub-mix, Deck)

@@ -439,6 +439,9 @@ pub trait OutputSinkInstance: 'static {
         None
     }
 
+    /// The connected monitors changed.
+    fn monitors_changed(&mut self, _services: &Services) {}
+
     /// The output was renamed; a window shows it in its title.
     fn set_title(&mut self, _title: &str) {}
 
