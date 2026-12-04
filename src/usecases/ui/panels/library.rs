@@ -267,12 +267,33 @@ fn entry_row(
                             ui.label(egui::RichText::new("●").color(color));
                         }
                         let mut text = egui::RichText::new(format!("  {}", entry.label)).size(12.0);
+                        // Highlights externally credited shaders. If credit does not contain Varda, it is highlighted in blue.
+                        let has_varda_credit = entry.info
+                            .as_ref()
+                            .and_then(|info| info.credit.as_deref())
+                            .is_some_and(|credit| credit.contains("Varda VJ"));
+                        if !has_varda_credit {
+                            if entry.highlight {
+                                // Varda's own windows are highlighted so feedback loops are deliberate.
+                                text = text.color(egui::Color32::from_rgb(255, 102, 255));
+                            }
+                            else {
+                                if entry.highlight {
+                                    // Varda's own windows are highlighted so feedback loops are deliberate.
+                                    text = text.color(egui::Color32::from_rgb(255, 102, 255));
+                                }
+                                text = text.color(egui::Color32::from_rgb(0, 128, 255));
+                            }
+                        }
+                        else {
+                            if entry.highlight {
+                                // Varda's own windows are highlighted so feedback loops are deliberate.
+                                text = text.color(egui::Color32::from_rgb(200, 170, 240));
+                            }
+                        }
                         if is_selected {
                             text = text.strong();
-                        }
-                        if entry.highlight {
-                            // Varda's own windows are highlighted so feedback loops are deliberate.
-                            text = text.color(egui::Color32::from_rgb(200, 170, 240));
+                            text = text.color(egui::Color32::from_rgb(255, 255, 255));
                         }
                         ui.add(egui::Label::new(text).truncate().selectable(false))
                     })
