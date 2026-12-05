@@ -66,9 +66,10 @@ Shaders can be highlighted in different ways to show status and origin.
 A combination of these is possible and simply means it belongs to multiple of these meanings.
 
 | Highlighting  | Meaning   |
-|---------------|----------------------------------------------------|
+|---------------------------|----------------------------------------------------|
 | Bright white / **strong** | This shader is selected |
 | Blue  | This shader/source is not provided stock by Varda  |
+| Purple      | Generic highlight                                  |
 
 
 ## Drag-and-Drop
