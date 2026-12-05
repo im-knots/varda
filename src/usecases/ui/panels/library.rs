@@ -267,12 +267,30 @@ fn entry_row(
                             ui.label(egui::RichText::new("●").color(color));
                         }
                         let mut text = egui::RichText::new(format!("  {}", entry.label)).size(12.0);
+                        // Highlights non-stock shaders. If credit does not contain Varda, it is highlighted in blue.
+                        let has_varda_credit = entry.info
+                            .as_ref()
+                            .and_then(|info| info.credit.as_deref())
+                            .is_some_and(|credit| credit.contains("Varda VJ"));
+                        if has_varda_credit {
+                            // For highlight, Varda's own windows are highlighted so feedback loops are deliberate.
+                            if entry.highlight {
+                                // Both non-stock and highlighted.
+                                text = text.color(egui::Color32::from_rgb(200, 170, 240));
+                            }
+                        }
+                        else if entry.highlight {
+                            // Just highlighted
+                            text = text.color(egui::Color32::from_rgb(255, 102, 255));
+                        }
+                        else {
+                            // Just non-stock
+                            text = text.color(egui::Color32::from_rgb(0, 128, 255));
+                        }
+                        // Bright white text for selected item regardless of non-stock or highlight
                         if is_selected {
                             text = text.strong();
-                        }
-                        if entry.highlight {
-                            // Varda's own windows are highlighted so feedback loops are deliberate.
-                            text = text.color(egui::Color32::from_rgb(200, 170, 240));
+                            text = text.color(egui::Color32::from_rgb(255, 255, 255));
                         }
                         ui.add(egui::Label::new(text).truncate().selectable(false))
                     })

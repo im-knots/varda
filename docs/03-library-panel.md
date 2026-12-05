@@ -61,6 +61,17 @@ Your own shaders that match no group are listed after the groups:
 
 Click a generator or effect to show its details at the bottom of the panel: description, **By** (the header's `CREDIT`), **Version** (only when the header sets `VSN`), **Group** and **Tags**. Click the same shader again, or **✕**, to close them. The details stay open while you search.
 
+### Colored highlighting
+Shaders can be highlighted in different ways to show status and origin.
+A combination of these is possible and simply means it belongs to multiple of these meanings.
+
+| Highlighting  | Meaning   |
+|---------------------------|----------------------------------------------------|
+| Bright white / **strong** | This shader is selected |
+| Blue  | This shader/source is not provided stock by Varda  |
+| Purple      | Generic highlight                                  |
+
+
 ## Drag-and-Drop
 
 To create a deck, **drag an item onto a channel**:
