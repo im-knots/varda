@@ -158,7 +158,13 @@ sudo ./Install_NDI_SDK_v6_Linux.sh
 sudo cp -P NDI\ SDK\ for\ Linux/lib/x86_64-linux-gnu/* /usr/local/lib/
 sudo ldconfig
 ```
-Without it, NDI features are silently disabled
+Without it, NDI features are silently disabled. An error will be thrown if missed and attempted regardless.
+
+If running with Flatpak, permissions must be granted to use NDI:
+```bash
+sudo flatpak override io.github.im_knots.varda \
+  --system-talk-name=org.freedesktop.Avahi
+```
 
 ### macOS
 
