@@ -30,6 +30,12 @@ If you have not used Flatpak on this machine before, add the remote first:
 flatpak remote-add --if-not-exists --user flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 ```
 
+If using NDI features with Flatpak, please install the NDI SDK and allow this permission:
+```bash
+sudo flatpak override io.github.im_knots.varda \
+  --system-talk-name=org.freedesktop.Avahi
+```
+
 #### AppImage
 
 ```bash
