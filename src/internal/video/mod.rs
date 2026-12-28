@@ -847,8 +847,8 @@ impl VideoDecodeHandle {
 
     /// Copy of the current playback state.
     pub fn playback_snapshot(&self) -> PlaybackSnapshot {
-        self.snapshot.lock().map_or_else(
-            |_| PlaybackSnapshot {
+        self.snapshot.lock().map_or(
+            PlaybackSnapshot {
                 playing: false,
                 position: 0.0,
                 duration: 0.0,

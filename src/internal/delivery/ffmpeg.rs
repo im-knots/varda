@@ -897,6 +897,8 @@ pub struct FfmpegSubprocess {
     frame_tx: Option<mpsc::SyncSender<Vec<u8>>>,
     /// Writer thread handle
     writer_thread: Option<std::thread::JoinHandle<()>>,
+    /// Drains ffmpeg's stderr; returns the last error line.
+    stderr_thread: Option<std::thread::JoinHandle<Option<String>>>,
     /// Frame tallies, shared with the writer thread.
     counters: FrameCounters,
     /// Writer thread error flag (set when write fails during normal operation)
@@ -1019,6 +1021,20 @@ fn last_error_line(stderr: &str) -> Option<String> {
                 None => line.to_string(),
             }
         })
+}
+
+/// Drain stderr while ffmpeg runs; an unread pipe fills and blocks the encode.
+fn start_stderr_reader(
+    child: &mut Child,
+    label: &str,
+) -> Option<std::thread::JoinHandle<Option<String>>> {
+    let stderr = child.stderr.take()?;
+    let thread_label = label.to_string();
+    std::thread::Builder::new()
+        .name(format!("ffmpeg-stderr-{label}"))
+        .spawn(move || FfmpegSubprocess::drain_stderr_pipe(stderr, &thread_label))
+        .map_err(|e| log::error!("failed to spawn ffmpeg stderr reader for '{label}': {e}"))
+        .ok()
 }
 
 /// Compute video/buffer bitrate in kbps for RTMP output based on resolution and frame rate.
@@ -1521,10 +1537,12 @@ impl FfmpegSubprocess {
         );
         let audio = finalize_audio(prepared, path.to_string())?;
 
+        let stderr_thread = start_stderr_reader(&mut child, path);
         Ok(Self {
             child: Some(child),
             frame_tx: Some(tx),
             writer_thread: Some(writer_thread),
+            stderr_thread,
             counters,
             write_failed,
             shutting_down,
@@ -1629,10 +1647,12 @@ impl FfmpegSubprocess {
         );
         let audio = finalize_audio(prepared, url.to_string())?;
 
+        let stderr_thread = start_stderr_reader(&mut child, url);
         Ok(Self {
             child: Some(child),
             frame_tx: Some(tx),
             writer_thread: Some(writer_thread),
+            stderr_thread,
             counters,
             write_failed,
             shutting_down,
@@ -1749,10 +1769,12 @@ impl FfmpegSubprocess {
         );
         let audio = finalize_audio(prepared, name.to_string())?;
 
+        let stderr_thread = start_stderr_reader(&mut child, name);
         Ok(Self {
             child: Some(child),
             frame_tx: Some(tx),
             writer_thread: Some(writer_thread),
+            stderr_thread,
             counters,
             write_failed,
             shutting_down,
@@ -1855,10 +1877,12 @@ impl FfmpegSubprocess {
         );
         let audio = finalize_audio(prepared, label.clone())?;
 
+        let stderr_thread = start_stderr_reader(&mut child, &label);
         Ok(Self {
             child: Some(child),
             frame_tx: Some(tx),
             writer_thread: Some(writer_thread),
+            stderr_thread,
             counters,
             write_failed,
             shutting_down,
@@ -1962,10 +1986,12 @@ impl FfmpegSubprocess {
         );
         let audio = finalize_audio(prepared, name.to_string())?;
 
+        let stderr_thread = start_stderr_reader(&mut child, name);
         Ok(Self {
             child: Some(child),
             frame_tx: Some(tx),
             writer_thread: Some(writer_thread),
+            stderr_thread,
             counters,
             write_failed,
             shutting_down,
@@ -2109,12 +2135,10 @@ impl FfmpegSubprocess {
         }
     }
 
-    /// Read and log any stderr output from ffmpeg.
-    /// Each line is classified individually: lines containing error indicators
-    /// are logged at ERROR, everything else (version info, codec config) at DEBUG.
+    /// Join the stderr reader; keep ffmpeg's last error line.
     fn drain_stderr(&mut self) {
-        if let Some(mut stderr) = self.child.as_mut().and_then(|c| c.stderr.take())
-            && let Some(error) = Self::drain_stderr_pipe(&mut stderr, &self.label)
+        if let Some(handle) = self.stderr_thread.take()
+            && let Ok(Some(error)) = handle.join()
         {
             self.failure = Some(error);
         }
@@ -2135,25 +2159,50 @@ impl FfmpegSubprocess {
 
     /// Static helper: drain an ffmpeg stderr pipe and log each line. Returns
     /// the last error line, the one that says why ffmpeg gave up.
-    fn drain_stderr_pipe(stderr: &mut std::process::ChildStderr, label: &str) -> Option<String> {
-        use std::io::Read;
-        let mut buf = String::new();
-        let _ = stderr.read_to_string(&mut buf);
-        let last_error = last_error_line(&buf);
-        if !buf.is_empty() {
-            for line in buf.lines().take(30) {
-                let lower = line.to_ascii_lowercase();
-                if lower.contains("error")
-                    || lower.contains("failed")
-                    || lower.contains("invalid")
-                    || lower.contains("fatal")
-                {
-                    log::error!("ffmpeg [{label}]: {line}");
-                } else {
-                    log::debug!("ffmpeg [{label}]: {line}");
+    fn drain_stderr_pipe(mut stderr: impl std::io::Read, label: &str) -> Option<String> {
+        const MAX_LINE: usize = 4096;
+        let mut last_error = None;
+        let mut line = Vec::new();
+        let mut buf = [0u8; 4096];
+        let mut emit = |line: &[u8]| {
+            let text = String::from_utf8_lossy(line);
+            let text = text.trim();
+            if text.is_empty() {
+                return;
+            }
+            let lower = text.to_ascii_lowercase();
+            if text.starts_with("frame=") || text.starts_with("size=") {
+                log::trace!("ffmpeg [{label}]: {text}");
+            } else if lower.contains("error")
+                || lower.contains("failed")
+                || lower.contains("invalid")
+                || lower.contains("fatal")
+            {
+                log::error!("ffmpeg [{label}]: {text}");
+            } else {
+                log::debug!("ffmpeg [{label}]: {text}");
+            }
+            if let Some(error) = last_error_line(text) {
+                last_error = Some(error);
+            }
+        };
+        loop {
+            let n = match stderr.read(&mut buf) {
+                Ok(0) => break,
+                Ok(n) => n,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(_) => break,
+            };
+            for &byte in &buf[..n] {
+                if byte == b'\n' || byte == b'\r' {
+                    emit(&line);
+                    line.clear();
+                } else if line.len() < MAX_LINE {
+                    line.push(byte);
                 }
             }
         }
+        emit(&line);
         last_error
     }
 
@@ -2186,7 +2235,7 @@ impl FfmpegSubprocess {
             };
             let label = self.label.clone();
             let counters = self.counters.clone();
-            let stderr = child.stderr.take();
+            let stderr_thread = self.stderr_thread.take();
 
             let finalize = std::thread::Builder::new()
                 .name(format!("ffmpeg-finalize-{label}"))
@@ -2231,8 +2280,8 @@ impl FfmpegSubprocess {
                         }
                     }
 
-                    if let Some(mut pipe) = stderr {
-                        Self::drain_stderr_pipe(&mut pipe, &label);
+                    if let Some(handle) = stderr_thread {
+                        let _ = handle.join();
                     }
                     let frames = counters.written.load(Ordering::Relaxed);
                     log::info!(
@@ -2438,6 +2487,49 @@ mod tests {
             Some("Error opening output rtmp://x: Connection refused")
         );
         assert_eq!(super::last_error_line("frame= 10 fps=60\n"), None);
+    }
+
+    #[test]
+    fn stderr_reader_splits_stats_lines_and_keeps_the_last_error() {
+        let stderr: &[u8] = b"ffmpeg version 9.0\n\
+            frame=  1 fps=0.0 q=0.0\rframe=  2 fps=60 q=21.0\r\
+            [hls @ 0x1] Opening 'seg_00001.ts' for writing\n\
+            [out#0/hls @ 0x2] Error opening output seg.ts: No space left on device\n\
+            frame=  3 fps=60 q=21.0\r";
+        assert_eq!(
+            FfmpegSubprocess::drain_stderr_pipe(stderr, "test").as_deref(),
+            Some("Error opening output seg.ts: No space left on device")
+        );
+    }
+
+    /// An unread stderr pipe blocks ffmpeg at 64 KB.
+    #[test]
+    fn ffmpeg_with_more_than_a_pipe_of_stderr_still_exits() {
+        if !ffmpeg_available() {
+            return;
+        }
+        let mut child = Command::new("ffmpeg")
+            .args(["-nostdin", "-debug_ts", "-f", "lavfi"])
+            .args(["-i", "testsrc=size=64x64:d=10:r=60", "-f", "null", "-"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("spawn ffmpeg");
+        let reader = super::start_stderr_reader(&mut child, "test").expect("reader");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        let status = loop {
+            if let Some(status) = child.try_wait().expect("try_wait") {
+                break status;
+            }
+            if std::time::Instant::now() >= deadline {
+                let _ = child.kill();
+                panic!("ffmpeg blocked on a full stderr pipe");
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        };
+        assert!(status.success());
+        let _ = reader.join();
     }
 
     use super::*;
