@@ -100,6 +100,7 @@ pub struct AddShaderDeckBody {
 }
 
 #[deprecated(
+    since = "0.7.0",
     note = "POST /api/channels/{channel_uuid}/decks with {\"type\": \"Shader\", \"name\": ...}"
 )]
 #[utoipa::path(post, path = "/api/channels/{channel_uuid}/decks/shader", params(("channel_uuid" = String, Path, description = "Channel UUID")), request_body = AddShaderDeckBody, responses((status = 200, body = CommandResult)), tag = "Deprecated")]
@@ -124,6 +125,7 @@ pub struct PathBody {
 }
 
 #[deprecated(
+    since = "0.7.0",
     note = "POST /api/channels/{channel_uuid}/decks with {\"type\": \"Image\", \"path\": ...}"
 )]
 #[utoipa::path(post, path = "/api/channels/{channel_uuid}/decks/image", params(("channel_uuid" = String, Path, description = "Channel UUID")), request_body = PathBody, responses((status = 200, body = CommandResult)), tag = "Deprecated")]
@@ -142,6 +144,7 @@ pub async fn add_image_deck(
 }
 
 #[deprecated(
+    since = "0.7.0",
     note = "POST /api/channels/{channel_uuid}/decks with {\"type\": \"Video\", \"path\": ...}"
 )]
 #[utoipa::path(post, path = "/api/channels/{channel_uuid}/decks/video", params(("channel_uuid" = String, Path, description = "Channel UUID")), request_body = PathBody, responses((status = 200, body = CommandResult)), tag = "Deprecated")]
@@ -166,6 +169,7 @@ pub struct ColorBody {
 }
 
 #[deprecated(
+    since = "0.7.0",
     note = "POST /api/channels/{channel_uuid}/decks with {\"type\": \"SolidColor\", \"color\": ...}"
 )]
 #[utoipa::path(post, path = "/api/channels/{channel_uuid}/decks/solid", params(("channel_uuid" = String, Path, description = "Channel UUID")), request_body = ColorBody, responses((status = 200, body = CommandResult)), tag = "Deprecated")]
@@ -189,6 +193,7 @@ pub struct CameraBody {
 }
 
 #[deprecated(
+    since = "0.7.0",
     note = "POST /api/channels/{channel_uuid}/decks with {\"type\": \"Camera\", \"name\": ...}"
 )]
 #[utoipa::path(post, path = "/api/channels/{channel_uuid}/decks/camera", params(("channel_uuid" = String, Path, description = "Channel UUID")), request_body = CameraBody, responses((status = 200, body = CommandResult)), tag = "Deprecated")]
@@ -238,6 +243,7 @@ fn entry_at(state: &SharedState, source_type: &str, index: usize) -> Option<Sour
 }
 
 #[deprecated(
+    since = "0.7.0",
     note = "POST /api/channels/{channel_uuid}/decks with {\"type\": \"DepthSensor\", \"name\": ...}"
 )]
 #[utoipa::path(post, path = "/api/channels/{channel_uuid}/decks/depth", params(("channel_uuid" = String, Path, description = "Channel UUID")), request_body = DepthBody, responses((status = 200, body = CommandResult)), tag = "Deprecated")]
@@ -269,6 +275,7 @@ pub struct ScreenCaptureBody {
 }
 
 #[deprecated(
+    since = "0.7.0",
     note = "POST /api/channels/{channel_uuid}/decks with {\"type\": \"ScreenCapture\", \"target\": ...}"
 )]
 #[utoipa::path(post, path = "/api/channels/{channel_uuid}/decks/screen", params(("channel_uuid" = String, Path, description = "Channel UUID")), request_body = ScreenCaptureBody, responses((status = 200, body = CommandResult)), tag = "Deprecated")]
@@ -301,6 +308,7 @@ pub struct TapBody {
 }
 
 #[deprecated(
+    since = "0.7.0",
     note = "POST /api/channels/{channel_uuid}/decks with {\"type\": \"Tap\", \"source\": ...}"
 )]
 #[utoipa::path(post, path = "/api/channels/{channel_uuid}/decks/tap", params(("channel_uuid" = String, Path, description = "Channel UUID")), request_body = TapBody, responses((status = 200, body = CommandResult)), tag = "Deprecated")]
@@ -317,7 +325,10 @@ pub async fn add_tap_deck(
     .await
 }
 
-#[deprecated(note = "PUT /api/decks/{deck_uuid}/source with {\"type\": \"Tap\", \"source\": ...}")]
+#[deprecated(
+    since = "0.7.0",
+    note = "PUT /api/decks/{deck_uuid}/source with {\"type\": \"Tap\", \"source\": ...}"
+)]
 #[utoipa::path(put, path = "/api/decks/{deck_uuid}/tap/source", params(("deck_uuid" = String, Path, description = "Deck UUID")), request_body = TapBody, responses((status = 200, body = CommandResult)), tag = "Deprecated")]
 pub async fn set_tap_source(
     State(state): State<SharedState>,
@@ -342,6 +353,7 @@ pub struct NamedBody {
 }
 
 #[deprecated(
+    since = "0.7.0",
     note = "POST /api/channels/{channel_uuid}/decks with {\"type\": \"Ndi\", \"name\": ...}"
 )]
 #[utoipa::path(post, path = "/api/channels/{channel_uuid}/decks/ndi", params(("channel_uuid" = String, Path, description = "Channel UUID")), request_body = NamedBody, responses((status = 200, body = CommandResult)), tag = "Deprecated")]
@@ -359,6 +371,7 @@ pub async fn add_ndi_deck(
 }
 
 #[deprecated(
+    since = "0.7.0",
     note = "POST /api/channels/{channel_uuid}/decks with {\"type\": \"Syphon\", \"name\": ...}"
 )]
 #[utoipa::path(post, path = "/api/channels/{channel_uuid}/decks/syphon", params(("channel_uuid" = String, Path, description = "Channel UUID")), request_body = NamedBody, responses((status = 200, body = CommandResult)), tag = "Deprecated")]
@@ -376,6 +389,7 @@ pub async fn add_syphon_deck(
 }
 
 #[deprecated(
+    since = "0.7.0",
     note = "POST /api/channels/{channel_uuid}/decks with {\"type\": \"Spout\", \"name\": ...}"
 )]
 #[utoipa::path(post, path = "/api/channels/{channel_uuid}/decks/spout", params(("channel_uuid" = String, Path, description = "Channel UUID")), request_body = NamedBody, responses((status = 200, body = CommandResult)), tag = "Deprecated")]
@@ -410,6 +424,7 @@ fn url_source(source_type: &str, b: UrlBody) -> SourceConfig {
 }
 
 #[deprecated(
+    since = "0.7.0",
     note = "POST /api/channels/{channel_uuid}/decks with {\"type\": \"Srt\", \"url\": ...}"
 )]
 #[utoipa::path(post, path = "/api/channels/{channel_uuid}/decks/srt", params(("channel_uuid" = String, Path, description = "Channel UUID")), request_body = UrlBody, responses((status = 200, body = CommandResult)), tag = "Deprecated")]
@@ -422,6 +437,7 @@ pub async fn add_srt_deck(
 }
 
 #[deprecated(
+    since = "0.7.0",
     note = "POST /api/channels/{channel_uuid}/decks with {\"type\": \"Hls\", \"url\": ...}"
 )]
 #[utoipa::path(post, path = "/api/channels/{channel_uuid}/decks/hls", params(("channel_uuid" = String, Path, description = "Channel UUID")), request_body = UrlBody, responses((status = 200, body = CommandResult)), tag = "Deprecated")]
@@ -434,6 +450,7 @@ pub async fn add_hls_deck(
 }
 
 #[deprecated(
+    since = "0.7.0",
     note = "POST /api/channels/{channel_uuid}/decks with {\"type\": \"Dash\", \"url\": ...}"
 )]
 #[utoipa::path(post, path = "/api/channels/{channel_uuid}/decks/dash", params(("channel_uuid" = String, Path, description = "Channel UUID")), request_body = UrlBody, responses((status = 200, body = CommandResult)), tag = "Deprecated")]
@@ -446,6 +463,7 @@ pub async fn add_dash_deck(
 }
 
 #[deprecated(
+    since = "0.7.0",
     note = "POST /api/channels/{channel_uuid}/decks with {\"type\": \"Rtmp\", \"url\": ...}"
 )]
 #[utoipa::path(post, path = "/api/channels/{channel_uuid}/decks/rtmp", params(("channel_uuid" = String, Path, description = "Channel UUID")), request_body = UrlBody, responses((status = 200, body = CommandResult)), tag = "Deprecated")]
@@ -458,6 +476,7 @@ pub async fn add_rtmp_deck(
 }
 
 #[deprecated(
+    since = "0.7.0",
     note = "POST /api/channels/{channel_uuid}/decks with {\"type\": \"Html\", \"url\": ...}"
 )]
 #[utoipa::path(post, path = "/api/channels/{channel_uuid}/decks/html", params(("channel_uuid" = String, Path, description = "Channel UUID")), request_body = UrlBody, responses((status = 200, body = CommandResult)), tag = "Deprecated")]
@@ -477,7 +496,10 @@ pub struct ScalingModeBody {
     pub mode: crate::source::ScalingMode,
 }
 
-#[deprecated(note = "PUT /api/decks/{deck_uuid}/source/params/scaling_mode")]
+#[deprecated(
+    since = "0.7.0",
+    note = "PUT /api/decks/{deck_uuid}/source/params/scaling_mode"
+)]
 #[utoipa::path(put, path = "/api/decks/{deck_uuid}/scaling-mode", params(("deck_uuid" = String, Path, description = "Deck UUID")), request_body = ScalingModeBody, responses((status = 200, body = CommandResult)), tag = "Deprecated")]
 pub async fn set_scaling_mode(
     State(state): State<SharedState>,
@@ -493,7 +515,10 @@ pub async fn set_scaling_mode(
     .await
 }
 
-#[deprecated(note = "PUT /api/decks/{deck_uuid}/source/params/play")]
+#[deprecated(
+    since = "0.7.0",
+    note = "PUT /api/decks/{deck_uuid}/source/params/play"
+)]
 #[utoipa::path(post, path = "/api/decks/{deck_uuid}/video/toggle-play", params(("deck_uuid" = String, Path, description = "Deck UUID")), responses((status = 200, body = CommandResult)), tag = "Deprecated")]
 pub async fn video_toggle_play(
     State(state): State<SharedState>,
@@ -511,7 +536,10 @@ pub struct SeekBody {
     pub position_secs: f64,
 }
 
-#[deprecated(note = "PUT /api/decks/{deck_uuid}/source/params/position")]
+#[deprecated(
+    since = "0.7.0",
+    note = "PUT /api/decks/{deck_uuid}/source/params/position"
+)]
 #[utoipa::path(put, path = "/api/decks/{deck_uuid}/video/seek", params(("deck_uuid" = String, Path, description = "Deck UUID")), request_body = SeekBody, responses((status = 200, body = CommandResult)), tag = "Deprecated")]
 pub async fn video_seek(
     State(state): State<SharedState>,
@@ -528,7 +556,10 @@ pub struct SpeedBody {
     pub speed: f64,
 }
 
-#[deprecated(note = "PUT /api/decks/{deck_uuid}/source/params/speed")]
+#[deprecated(
+    since = "0.7.0",
+    note = "PUT /api/decks/{deck_uuid}/source/params/speed"
+)]
 #[utoipa::path(put, path = "/api/decks/{deck_uuid}/video/speed", params(("deck_uuid" = String, Path, description = "Deck UUID")), request_body = SpeedBody, responses((status = 200, body = CommandResult)), tag = "Deprecated")]
 pub async fn video_set_speed(
     State(state): State<SharedState>,
@@ -545,7 +576,10 @@ pub struct LoopModeBody {
     pub mode: crate::video::LoopMode,
 }
 
-#[deprecated(note = "PUT /api/decks/{deck_uuid}/source/params/loop_mode")]
+#[deprecated(
+    since = "0.7.0",
+    note = "PUT /api/decks/{deck_uuid}/source/params/loop_mode"
+)]
 #[utoipa::path(put, path = "/api/decks/{deck_uuid}/video/loop-mode", params(("deck_uuid" = String, Path, description = "Deck UUID")), request_body = LoopModeBody, responses((status = 200, body = CommandResult)), tag = "Deprecated")]
 pub async fn video_set_loop_mode(
     State(state): State<SharedState>,
@@ -567,7 +601,10 @@ pub struct PointBody {
     pub secs: f64,
 }
 
-#[deprecated(note = "PUT /api/decks/{deck_uuid}/source/params/in_point")]
+#[deprecated(
+    since = "0.7.0",
+    note = "PUT /api/decks/{deck_uuid}/source/params/in_point"
+)]
 #[utoipa::path(put, path = "/api/decks/{deck_uuid}/video/in-point", params(("deck_uuid" = String, Path, description = "Deck UUID")), request_body = PointBody, responses((status = 200, body = CommandResult)), tag = "Deprecated")]
 pub async fn video_set_in_point(
     State(state): State<SharedState>,
@@ -578,7 +615,10 @@ pub async fn video_set_in_point(
     set(&state, deck_uuid, "in_point", ControlValue::Float(value)).await
 }
 
-#[deprecated(note = "PUT /api/decks/{deck_uuid}/source/params/out_point")]
+#[deprecated(
+    since = "0.7.0",
+    note = "PUT /api/decks/{deck_uuid}/source/params/out_point"
+)]
 #[utoipa::path(put, path = "/api/decks/{deck_uuid}/video/out-point", params(("deck_uuid" = String, Path, description = "Deck UUID")), request_body = PointBody, responses((status = 200, body = CommandResult)), tag = "Deprecated")]
 pub async fn video_set_out_point(
     State(state): State<SharedState>,
@@ -589,7 +629,10 @@ pub async fn video_set_out_point(
     set(&state, deck_uuid, "out_point", ControlValue::Float(value)).await
 }
 
-#[deprecated(note = "POST /api/decks/{deck_uuid}/source/actions/clear")]
+#[deprecated(
+    since = "0.7.0",
+    note = "POST /api/decks/{deck_uuid}/source/actions/clear"
+)]
 #[utoipa::path(delete, path = "/api/decks/{deck_uuid}/video/in-out-points", params(("deck_uuid" = String, Path, description = "Deck UUID")), responses((status = 200, body = CommandResult)), tag = "Deprecated")]
 pub async fn video_clear_in_out(
     State(state): State<SharedState>,
@@ -614,7 +657,10 @@ pub struct TransportSyncBody {
     pub delay_frames: i32,
 }
 
-#[deprecated(note = "PUT /api/decks/{deck_uuid}/source/params/chase, chase_offset and chase_delay")]
+#[deprecated(
+    since = "0.7.0",
+    note = "PUT /api/decks/{deck_uuid}/source/params/chase, chase_offset and chase_delay"
+)]
 #[utoipa::path(put, path = "/api/decks/{deck_uuid}/video/transport-sync", params(("deck_uuid" = String, Path, description = "Deck UUID")), request_body = TransportSyncBody, responses((status = 200, body = CommandResult)), tag = "Deprecated")]
 pub async fn video_set_transport_sync(
     State(state): State<SharedState>,
@@ -646,7 +692,10 @@ pub async fn video_set_transport_sync(
     answer
 }
 
-#[deprecated(note = "POST /api/decks/{deck_uuid}/source/actions/reload")]
+#[deprecated(
+    since = "0.7.0",
+    note = "POST /api/decks/{deck_uuid}/source/actions/reload"
+)]
 #[utoipa::path(post, path = "/api/decks/{deck_uuid}/html/reload", params(("deck_uuid" = String, Path, description = "Deck UUID")), responses((status = 200, body = CommandResult)), tag = "Deprecated")]
 pub async fn reload_html_deck(
     State(state): State<SharedState>,
@@ -668,7 +717,10 @@ pub struct InteractiveBody {
     pub open: bool,
 }
 
-#[deprecated(note = "POST /api/decks/{deck_uuid}/source/actions/interactive")]
+#[deprecated(
+    since = "0.7.0",
+    note = "POST /api/decks/{deck_uuid}/source/actions/interactive"
+)]
 #[utoipa::path(post, path = "/api/decks/{deck_uuid}/html/interactive", params(("deck_uuid" = String, Path, description = "Deck UUID")), request_body = InteractiveBody, responses((status = 200, body = CommandResult)), tag = "Deprecated")]
 pub async fn set_html_interactive(
     State(state): State<SharedState>,
@@ -700,37 +752,43 @@ async fn library_action(
     .await
 }
 
-#[deprecated(note = "POST /api/sources/Ndi/actions/rescan")]
+#[deprecated(since = "0.7.0", note = "POST /api/sources/Ndi/actions/rescan")]
 #[utoipa::path(post, path = "/api/devices/ndi/scan", responses((status = 200, body = CommandResult)), tag = "Deprecated")]
 pub async fn scan_ndi(State(state): State<SharedState>) -> impl IntoResponse {
     library_action(&state, "Ndi", "rescan").await
 }
 
-#[deprecated(note = "POST /api/sources/Syphon/actions/rescan")]
+#[deprecated(since = "0.7.0", note = "POST /api/sources/Syphon/actions/rescan")]
 #[utoipa::path(post, path = "/api/devices/syphon/scan", responses((status = 200, body = CommandResult)), tag = "Deprecated")]
 pub async fn scan_syphon(State(state): State<SharedState>) -> impl IntoResponse {
     library_action(&state, "Syphon", "rescan").await
 }
 
-#[deprecated(note = "POST /api/sources/Camera/actions/rescan")]
+#[deprecated(since = "0.7.0", note = "POST /api/sources/Camera/actions/rescan")]
 #[utoipa::path(post, path = "/api/devices/cameras/scan", responses((status = 200, body = CommandResult)), tag = "Deprecated")]
 pub async fn scan_cameras(State(state): State<SharedState>) -> impl IntoResponse {
     library_action(&state, "Camera", "rescan").await
 }
 
-#[deprecated(note = "POST /api/sources/DepthSensor/actions/rescan")]
+#[deprecated(since = "0.7.0", note = "POST /api/sources/DepthSensor/actions/rescan")]
 #[utoipa::path(post, path = "/api/devices/depth/scan", responses((status = 200, body = CommandResult)), tag = "Deprecated")]
 pub async fn scan_depth_sensors(State(state): State<SharedState>) -> impl IntoResponse {
     library_action(&state, "DepthSensor", "rescan").await
 }
 
-#[deprecated(note = "POST /api/sources/ScreenCapture/actions/rescan")]
+#[deprecated(
+    since = "0.7.0",
+    note = "POST /api/sources/ScreenCapture/actions/rescan"
+)]
 #[utoipa::path(post, path = "/api/devices/screen/scan", responses((status = 200, body = CommandResult)), tag = "Deprecated")]
 pub async fn scan_capture_targets(State(state): State<SharedState>) -> impl IntoResponse {
     library_action(&state, "ScreenCapture", "rescan").await
 }
 
-#[deprecated(note = "POST /api/sources/ScreenCapture/actions/grant_permission")]
+#[deprecated(
+    since = "0.7.0",
+    note = "POST /api/sources/ScreenCapture/actions/grant_permission"
+)]
 #[utoipa::path(post, path = "/api/devices/screen/permission", responses((status = 200, body = CommandResult)), tag = "Deprecated")]
 pub async fn request_screen_capture_permission(
     State(state): State<SharedState>,
@@ -756,7 +814,7 @@ async fn library_entry(
     .await
 }
 
-#[deprecated(note = "POST /api/sources/Srt/library")]
+#[deprecated(since = "0.7.0", note = "POST /api/sources/Srt/library")]
 #[utoipa::path(post, path = "/api/streams/library", request_body = UrlBody, responses((status = 200, body = CommandResult)), tag = "Deprecated")]
 pub async fn add_srt_library_entry(
     State(state): State<SharedState>,
@@ -765,7 +823,7 @@ pub async fn add_srt_library_entry(
     library_entry(&state, "Srt", b, true).await
 }
 
-#[deprecated(note = "DELETE /api/sources/Srt/library")]
+#[deprecated(since = "0.7.0", note = "DELETE /api/sources/Srt/library")]
 #[utoipa::path(delete, path = "/api/streams/library", request_body = UrlBody, responses((status = 200, body = CommandResult)), tag = "Deprecated")]
 pub async fn remove_srt_library_entry(
     State(state): State<SharedState>,
@@ -774,7 +832,7 @@ pub async fn remove_srt_library_entry(
     library_entry(&state, "Srt", b, false).await
 }
 
-#[deprecated(note = "POST /api/sources/Hls/library")]
+#[deprecated(since = "0.7.0", note = "POST /api/sources/Hls/library")]
 #[utoipa::path(post, path = "/api/streams/hls/library", request_body = UrlBody, responses((status = 200, body = CommandResult)), tag = "Deprecated")]
 pub async fn add_hls_library_entry(
     State(state): State<SharedState>,
@@ -783,7 +841,7 @@ pub async fn add_hls_library_entry(
     library_entry(&state, "Hls", b, true).await
 }
 
-#[deprecated(note = "DELETE /api/sources/Hls/library")]
+#[deprecated(since = "0.7.0", note = "DELETE /api/sources/Hls/library")]
 #[utoipa::path(delete, path = "/api/streams/hls/library", request_body = UrlBody, responses((status = 200, body = CommandResult)), tag = "Deprecated")]
 pub async fn remove_hls_library_entry(
     State(state): State<SharedState>,
@@ -792,7 +850,7 @@ pub async fn remove_hls_library_entry(
     library_entry(&state, "Hls", b, false).await
 }
 
-#[deprecated(note = "POST /api/sources/Dash/library")]
+#[deprecated(since = "0.7.0", note = "POST /api/sources/Dash/library")]
 #[utoipa::path(post, path = "/api/streams/dash/library", request_body = UrlBody, responses((status = 200, body = CommandResult)), tag = "Deprecated")]
 pub async fn add_dash_library_entry(
     State(state): State<SharedState>,
@@ -801,7 +859,7 @@ pub async fn add_dash_library_entry(
     library_entry(&state, "Dash", b, true).await
 }
 
-#[deprecated(note = "DELETE /api/sources/Dash/library")]
+#[deprecated(since = "0.7.0", note = "DELETE /api/sources/Dash/library")]
 #[utoipa::path(delete, path = "/api/streams/dash/library", request_body = UrlBody, responses((status = 200, body = CommandResult)), tag = "Deprecated")]
 pub async fn remove_dash_library_entry(
     State(state): State<SharedState>,
@@ -810,7 +868,7 @@ pub async fn remove_dash_library_entry(
     library_entry(&state, "Dash", b, false).await
 }
 
-#[deprecated(note = "POST /api/sources/Rtmp/library")]
+#[deprecated(since = "0.7.0", note = "POST /api/sources/Rtmp/library")]
 #[utoipa::path(post, path = "/api/streams/rtmp/library", request_body = UrlBody, responses((status = 200, body = CommandResult)), tag = "Deprecated")]
 pub async fn add_rtmp_library_entry(
     State(state): State<SharedState>,
@@ -819,7 +877,7 @@ pub async fn add_rtmp_library_entry(
     library_entry(&state, "Rtmp", b, true).await
 }
 
-#[deprecated(note = "DELETE /api/sources/Rtmp/library")]
+#[deprecated(since = "0.7.0", note = "DELETE /api/sources/Rtmp/library")]
 #[utoipa::path(delete, path = "/api/streams/rtmp/library", request_body = UrlBody, responses((status = 200, body = CommandResult)), tag = "Deprecated")]
 pub async fn remove_rtmp_library_entry(
     State(state): State<SharedState>,
@@ -850,25 +908,25 @@ fn entry_names(state: &SharedState, source_type: &str) -> axum::response::Respon
     }
 }
 
-#[deprecated(note = "GET /api/library/sources")]
+#[deprecated(since = "0.7.0", note = "GET /api/library/sources")]
 #[utoipa::path(get, path = "/api/library/depth", responses((status = 200, body = Object)), tag = "Deprecated")]
 pub async fn library_depth(State(state): State<SharedState>) -> impl IntoResponse {
     entry_names(&state, "DepthSensor")
 }
 
-#[deprecated(note = "GET /api/library/sources")]
+#[deprecated(since = "0.7.0", note = "GET /api/library/sources")]
 #[utoipa::path(get, path = "/api/library/screen", responses((status = 200, body = Object)), tag = "Deprecated")]
 pub async fn library_screen(State(state): State<SharedState>) -> impl IntoResponse {
     entry_names(&state, "ScreenCapture")
 }
 
-#[deprecated(note = "GET /api/library/sources")]
+#[deprecated(since = "0.7.0", note = "GET /api/library/sources")]
 #[utoipa::path(get, path = "/api/library/ndi", responses((status = 200, body = Object)), tag = "Deprecated")]
 pub async fn library_ndi(State(state): State<SharedState>) -> impl IntoResponse {
     entry_names(&state, "Ndi")
 }
 
-#[deprecated(note = "GET /api/library/sources")]
+#[deprecated(since = "0.7.0", note = "GET /api/library/sources")]
 #[utoipa::path(get, path = "/api/library/syphon", responses((status = 200, body = Object)), tag = "Deprecated")]
 pub async fn library_syphon(State(state): State<SharedState>) -> impl IntoResponse {
     entry_names(&state, "Syphon")
